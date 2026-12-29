@@ -1,0 +1,136 @@
+---
+import '../../styles/global.css';
+import '../../styles/admin.css';
+import { sanitizeSafeAdminRedirect } from '../../lib/admin-helpers';
+import { getVerifiedAdmin, isSupabaseConfigured } from '../../lib/supabase';
+
+const configured = isSupabaseConfigured();
+const nextPath = sanitizeSafeAdminRedirect(Astro.url.searchParams.get('next'));
+
+if (configured) {
+  const existingAdmin = await getVerifiedAdmin(Astro.cookies, Astro.request);
+  if (existingAdmin) {
+    return Astro.redirect(nextPath, 302);
+  }
+}
+---
+
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Admin Sign In | Meera Enterprises (Solar)</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body class="auth-page">
+    <main class="auth-card">
+      <div style="display:flex; align-items:center; gap:0.65rem;">
+        <svg width="36" height="36" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect width="64" height="64" rx="14" fill="#10243A" />
+          <circle cx="32" cy="24" r="10" fill="#F2A93B" />
+          <path d="M12 43h40l-4.5-10h-31L12 43Z" fill="#2B5B6C" />
+        </svg>
+        <span style="font-weight:800; color:var(--navy);">Meera Enterprises (Solar)</span>
+      </div>
+
+      <h1>Administrator sign in</h1>
+      <p class="auth-card__sub">
+        Restricted to authorized administrators. Public registration is disabled.
+      </p>
+
+      {!configured && (
+        <div class="alert alert--warn" style="margin-top: 1.25rem;" role="status">
+          <strong>Supabase not configured yet.</strong> Set <code>PUBLIC_SUPABASE_URL</code>,{' '}
+          <code>PUBLIC_SUPABASE_ANON_KEY</code>, and <code>SUPABASE_SERVICE_ROLE_KEY</code> in your
+          environment, run the migration, and bootstrap an admin account with{' '}
+          <code>pnpm create-admin</code>.
+        </div>
+      )}
+
+      <form class="stack-md" style="margin-top: 1.5rem;" data-login-form data-next={nextPath}>
+        <div class="field">
+          <label for="login-email">Email address</label>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            required
+            placeholder="admin@example.com"
+          />
+        </div>
+
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            placeholder="••••••••••••"
+          />
+        </div>
+
+        <button type="submit" class="btn btn--primary" style="width: 100%;" data-login-btn>
+          Sign in
+        </button>
+
+        <div class="alert alert--error" hidden role="alert" data-login-error></div>
+      </form>
+
+      <div style="margin-top: 1.25rem; display:flex; justify-content:space-between; font-size:0.875rem;">
+        <a href="/admin/forgot-password" class="text-link">Forgot password?</a>
+        <a href="/" class="text-link">Back to website</a>
+      </div>
+    </main>
+
+    <script>
+      const form = document.querySelector<HTMLFormElement>('[data-login-form]');
+      const btn = document.querySelector<HTMLButtonElement>('[data-login-btn]');
+      const errBox = document.querySelector<HTMLElement>('[data-login-error]');
+
+      form?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!btn || !errBox) return;
+        errBox.hidden = true;
+        btn.disabled = true;
+        btn.textContent = 'Signing in…';
+
+        const fd = new FormData(form);
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              email: String(fd.get('email') || '').trim(),
+              password: String(fd.get('password') || ''),
+              next: form.dataset.next || '/admin',
+            }),
+          });
+          const data = (await res.json().catch(() => null)) as {
+            ok?: boolean;
+            redirectTo?: string;
+            error?: string;
+          } | null;
+
+          if (res.ok && data?.ok) {
+            window.location.href = data.redirectTo || '/admin';
+            return;
+          }
+
+          errBox.textContent = data?.error || 'Sign in failed. Please check your credentials.';
+          errBox.hidden = false;
+        } catch {
+          errBox.textContent = 'Network error while signing in. Please try again.';
+          errBox.hidden = false;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign in';
+        }
+      });
+    </script>
+  </body>
+</html>

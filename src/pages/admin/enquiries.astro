@@ -1,0 +1,443 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="Enquiries">
+  <div id="enq-feedback" class="alert feedback-banner" hidden role="status"></div>
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Customer Enquiries</h2>
+      <div class="toolbar">
+        <input
+          type="search"
+          id="enq-search"
+          placeholder="Search name, phone, service…"
+          aria-label="Search enquiries"
+        />
+        <select id="enq-status" aria-label="Filter by status">
+          <option value="all">All statuses</option>
+          <option value="new">New</option>
+          <option value="read">Read</option>
+          <option value="replied">Replied</option>
+          <option value="archived">Archived</option>
+        </select>
+        <button type="button" class="btn btn--outline btn--sm" id="enq-export-btn">
+          Export CSV
+        </button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Customer</th>
+            <th>Service</th>
+            <th>Status</th>
+            <th>Source</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="enq-tbody">
+          <tr>
+            <td colspan="6" class="empty-state">Loading enquiries…</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pagination">
+      <span id="enq-summary">0 enquiries</span>
+      <div style="display:flex; gap:0.5rem;">
+        <button type="button" class="btn btn--outline btn--sm" id="enq-prev" disabled>Previous</button>
+        <button type="button" class="btn btn--outline btn--sm" id="enq-next" disabled>Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail & Update Dialog -->
+  <dialog id="enq-dialog" class="admin-dialog" aria-labelledby="enq-dialog-title">
+    <div class="dialog__head">
+      <h3 id="enq-dialog-title">Enquiry Details</h3>
+      <button type="button" class="btn btn--outline btn--sm" id="enq-dialog-close">Close</button>
+    </div>
+    <div class="dialog__body" id="enq-dialog-body"></div>
+    <div class="dialog__foot" id="enq-dialog-foot"></div>
+  </dialog>
+
+  <!-- Delete Confirmation Dialog -->
+  <dialog id="enq-del-dialog" class="admin-dialog" style="width:min(420px,94vw);" aria-labelledby="enq-del-title">
+    <div class="dialog__head">
+      <h3 id="enq-del-title">Delete enquiry?</h3>
+    </div>
+    <div class="dialog__body">
+      <p id="enq-del-text">This enquiry will be permanently deleted from the database.</p>
+    </div>
+    <div class="dialog__foot">
+      <button type="button" class="btn btn--outline btn--sm" id="enq-del-cancel">Cancel</button>
+      <button type="button" class="btn btn--danger btn--sm" id="enq-del-confirm">Delete permanently</button>
+    </div>
+  </dialog>
+</AdminLayout>
+
+<script>
+  interface EnquiryRow {
+    id: string;
+    name: string;
+    phone: string;
+    email: string | null;
+    service_requested: string;
+    message: string;
+    source_page: string;
+    status: 'new' | 'read' | 'replied' | 'archived';
+    notes: string;
+    created_at: string;
+  }
+
+  const tbody = document.getElementById('enq-tbody') as HTMLTableSectionElement;
+  const searchInput = document.getElementById('enq-search') as HTMLInputElement;
+  const statusSelect = document.getElementById('enq-status') as HTMLSelectElement;
+  const exportBtn = document.getElementById('enq-export-btn') as HTMLButtonElement;
+  const summaryEl = document.getElementById('enq-summary') as HTMLElement;
+  const prevBtn = document.getElementById('enq-prev') as HTMLButtonElement;
+  const nextBtn = document.getElementById('enq-next') as HTMLButtonElement;
+  const feedbackEl = document.getElementById('enq-feedback') as HTMLElement;
+
+  const dialog = document.getElementById('enq-dialog') as HTMLDialogElement;
+  const dialogBody = document.getElementById('enq-dialog-body') as HTMLElement;
+  const dialogFoot = document.getElementById('enq-dialog-foot') as HTMLElement;
+  const dialogClose = document.getElementById('enq-dialog-close') as HTMLButtonElement;
+
+  const delDialog = document.getElementById('enq-del-dialog') as HTMLDialogElement;
+  const delText = document.getElementById('enq-del-text') as HTMLElement;
+  const delCancel = document.getElementById('enq-del-cancel') as HTMLButtonElement;
+  const delConfirm = document.getElementById('enq-del-confirm') as HTMLButtonElement;
+
+  let page = 1;
+  let totalPages = 1;
+  let searchTimer: number | undefined;
+  let pendingDeleteId: string | null = null;
+
+  const badgeClass: Record<string, string> = {
+    new: 'badge badge--amber',
+    read: 'badge badge--navy',
+    replied: 'badge badge--success',
+    archived: 'badge',
+  };
+
+  function showFeedback(type: 'success' | 'error', text: string) {
+    feedbackEl.hidden = false;
+    feedbackEl.className = `alert alert--${type} feedback-banner`;
+    feedbackEl.textContent = text;
+  }
+
+  function formatDate(iso: string): string {
+    return new Date(iso).toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  function buildWhatsAppDigits(phone: string): string {
+    const d = phone.replace(/\D/g, '');
+    return d.length === 10 ? `91${d}` : d;
+  }
+
+  async function loadEnquiries() {
+    tbody.replaceChildren();
+    const loadingRow = document.createElement('tr');
+    const loadingCell = document.createElement('td');
+    loadingCell.colSpan = 6;
+    loadingCell.className = 'empty-state';
+    loadingCell.textContent = 'Loading enquiries…';
+    loadingRow.appendChild(loadingCell);
+    tbody.appendChild(loadingRow);
+
+    const qs = new URLSearchParams({
+      page: String(page),
+      pageSize: '15',
+      status: statusSelect.value,
+      q: searchInput.value.trim(),
+    });
+
+    try {
+      const res = await fetch(`/api/admin/enquiries?${qs}`);
+      if (!res.ok) throw new Error('Failed to load enquiries.');
+      const data = (await res.json()) as {
+        items: EnquiryRow[];
+        total: number;
+        page: number;
+        totalPages: number;
+      };
+
+      totalPages = data.totalPages || 1;
+      summaryEl.textContent = `${data.total} enquiry${data.total === 1 ? '' : 'ies'} · Page ${data.page} of ${totalPages}`;
+      prevBtn.disabled = data.page <= 1;
+      nextBtn.disabled = data.page >= totalPages;
+
+      tbody.replaceChildren();
+      if (data.items.length === 0) {
+        const emptyRow = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 6;
+        td.className = 'empty-state';
+        td.textContent = 'No enquiries match the current filters.';
+        emptyRow.appendChild(td);
+        tbody.appendChild(emptyRow);
+        return;
+      }
+
+      for (const item of data.items) {
+        const tr = document.createElement('tr');
+
+        const tdDate = document.createElement('td');
+        tdDate.className = 'tabular';
+        tdDate.style.whiteSpace = 'nowrap';
+        tdDate.textContent = formatDate(item.created_at);
+
+        const tdCust = document.createElement('td');
+        const nameEl = document.createElement('strong');
+        nameEl.textContent = item.name;
+        const phoneEl = document.createElement('div');
+        phoneEl.className = 'tabular';
+        phoneEl.style.fontSize = '0.82rem';
+        phoneEl.style.color = 'var(--text-muted)';
+        phoneEl.textContent = item.phone;
+        tdCust.append(nameEl, phoneEl);
+
+        const tdSvc = document.createElement('td');
+        tdSvc.textContent = item.service_requested;
+
+        const tdStatus = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = badgeClass[item.status] || 'badge';
+        badge.textContent = item.status;
+        tdStatus.appendChild(badge);
+
+        const tdSrc = document.createElement('td');
+        tdSrc.textContent = item.source_page;
+
+        const tdAct = document.createElement('td');
+        const wrap = document.createElement('div');
+        wrap.className = 'row-actions';
+
+        const viewBtn = document.createElement('button');
+        viewBtn.type = 'button';
+        viewBtn.className = 'btn btn--navy btn--sm';
+        viewBtn.textContent = 'View';
+        viewBtn.addEventListener('click', () => openDetail(item));
+
+        const waLink = document.createElement('a');
+        waLink.className = 'btn btn--outline btn--sm';
+        waLink.href = `https://wa.me/${buildWhatsAppDigits(item.phone)}?text=${encodeURIComponent(
+          `Hello ${item.name}, thank you for contacting Meera Enterprises (Solar) regarding ${item.service_requested}.`
+        )}`;
+        waLink.target = '_blank';
+        waLink.rel = 'noopener noreferrer';
+        waLink.textContent = 'WhatsApp';
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn--outline btn--sm';
+        delBtn.style.color = '#8b2620';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', () => confirmDelete(item));
+
+        wrap.append(viewBtn, waLink, delBtn);
+        tdAct.appendChild(wrap);
+
+        tr.append(tdDate, tdCust, tdSvc, tdStatus, tdSrc, tdAct);
+        tbody.appendChild(tr);
+      }
+    } catch {
+      tbody.replaceChildren();
+      const errRow = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 6;
+      td.className = 'empty-state';
+      td.textContent = 'Failed to load enquiries. Check database connection.';
+      errRow.appendChild(td);
+      tbody.appendChild(errRow);
+    }
+  }
+
+  function makeInfoRow(label: string, value: string): HTMLElement {
+    const div = document.createElement('div');
+    const lbl = document.createElement('div');
+    lbl.style.fontSize = '0.72rem';
+    lbl.style.fontWeight = '700';
+    lbl.style.textTransform = 'uppercase';
+    lbl.style.letterSpacing = '0.07em';
+    lbl.style.color = 'var(--teal)';
+    lbl.textContent = label;
+    const val = document.createElement('div');
+    val.style.marginTop = '0.2rem';
+    val.style.whiteSpace = 'pre-wrap';
+    val.textContent = value;
+    div.append(lbl, val);
+    return div;
+  }
+
+  function openDetail(item: EnquiryRow) {
+    dialogBody.replaceChildren();
+    dialogFoot.replaceChildren();
+
+    const contactText = `${item.name}\n${item.phone}${item.email ? `\n${item.email}` : ''}`;
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn btn--outline btn--sm';
+    copyBtn.textContent = 'Copy contact';
+    copyBtn.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(contactText);
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => (copyBtn.textContent = 'Copy contact'), 1500);
+    });
+
+    const waLink = document.createElement('a');
+    waLink.className = 'btn btn--outline btn--sm';
+    waLink.href = `https://wa.me/${buildWhatsAppDigits(item.phone)}?text=${encodeURIComponent(
+      `Hello ${item.name}, thank you for contacting Meera Enterprises (Solar) regarding ${item.service_requested}.`
+    )}`;
+    waLink.target = '_blank';
+    waLink.rel = 'noopener noreferrer';
+    waLink.textContent = 'Open WhatsApp';
+
+    const statusField = document.createElement('div');
+    statusField.className = 'field';
+    const statusLbl = document.createElement('label');
+    statusLbl.textContent = 'Status';
+    const statusSel = document.createElement('select');
+    for (const s of ['new', 'read', 'replied', 'archived']) {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s.charAt(0).toUpperCase() + s.slice(1);
+      if (item.status === s) opt.selected = true;
+      statusSel.appendChild(opt);
+    }
+    statusField.append(statusLbl, statusSel);
+
+    const notesField = document.createElement('div');
+    notesField.className = 'field';
+    const notesLbl = document.createElement('label');
+    notesLbl.textContent = 'Internal Notes';
+    const notesArea = document.createElement('textarea');
+    notesArea.maxLength = 2000;
+    notesArea.value = item.notes || '';
+    notesField.append(notesLbl, notesArea);
+
+    dialogBody.append(
+      makeInfoRow('Customer Name', item.name),
+      makeInfoRow('Phone', item.phone),
+      makeInfoRow('Email', item.email || '—'),
+      makeInfoRow('Service Requested', item.service_requested),
+      makeInfoRow('Message', item.message),
+      makeInfoRow('Source Page & Time', `${item.source_page} · ${formatDate(item.created_at)}`),
+      statusField,
+      notesField
+    );
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'btn btn--primary btn--sm';
+    saveBtn.textContent = 'Save changes';
+    saveBtn.addEventListener('click', async () => {
+      saveBtn.disabled = true;
+      try {
+        const res = await fetch('/api/admin/enquiries', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: item.id,
+            status: statusSel.value,
+            notes: notesArea.value,
+          }),
+        });
+        if (!res.ok) throw new Error('Update failed');
+        dialog.close();
+        showFeedback('success', `Updated enquiry from ${item.name}.`);
+        await loadEnquiries();
+      } catch {
+        showFeedback('error', 'Failed to update enquiry.');
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    dialogFoot.append(copyBtn, waLink, saveBtn);
+    dialog.showModal();
+  }
+
+  function confirmDelete(item: EnquiryRow) {
+    pendingDeleteId = item.id;
+    delText.textContent = `Permanently delete the enquiry from "${item.name}" (${item.phone})?`;
+    delDialog.showModal();
+  }
+
+  dialogClose.addEventListener('click', () => dialog.close());
+  delCancel.addEventListener('click', () => {
+    pendingDeleteId = null;
+    delDialog.close();
+  });
+
+  delConfirm.addEventListener('click', async () => {
+    if (!pendingDeleteId) return;
+    delConfirm.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/enquiries?id=${encodeURIComponent(pendingDeleteId)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Delete failed');
+      delDialog.close();
+      showFeedback('success', 'Enquiry deleted permanently.');
+      await loadEnquiries();
+    } catch {
+      showFeedback('error', 'Failed to delete enquiry.');
+    } finally {
+      pendingDeleteId = null;
+      delConfirm.disabled = false;
+    }
+  });
+
+  searchInput.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      page = 1;
+      loadEnquiries();
+    }, 280);
+  });
+
+  statusSelect.addEventListener('change', () => {
+    page = 1;
+    loadEnquiries();
+  });
+
+  prevBtn.addEventListener('click', () => {
+    if (page > 1) {
+      page -= 1;
+      loadEnquiries();
+    }
+  });
+
+  nextBtn.addEventListener('click', () => {
+    if (page < totalPages) {
+      page += 1;
+      loadEnquiries();
+    }
+  });
+
+  exportBtn.addEventListener('click', () => {
+    const qs = new URLSearchParams({
+      status: statusSelect.value,
+      q: searchInput.value.trim(),
+    });
+    window.location.href = `/api/admin/enquiries/export?${qs}`;
+  });
+
+  loadEnquiries();
+</script>

@@ -1,0 +1,216 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getSiteSettings } from '../../lib/content';
+
+const { settings } = await getSiteSettings();
+---
+
+<AdminLayout title="Settings">
+  <div id="set-feedback" class="alert feedback-banner" hidden role="status"></div>
+
+  <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+    <button type="button" class="settings-tab is-active" data-tab="business" role="tab" aria-selected="true">Business</button>
+    <button type="button" class="settings-tab" data-tab="homepage" role="tab" aria-selected="false">Homepage</button>
+    <button type="button" class="settings-tab" data-tab="about" role="tab" aria-selected="false">About Page</button>
+    <button type="button" class="settings-tab" data-tab="social" role="tab" aria-selected="false">Social Links</button>
+    <button type="button" class="settings-tab" data-tab="seo" role="tab" aria-selected="false">SEO</button>
+    <button type="button" class="settings-tab" data-tab="account" role="tab" aria-selected="false">Account</button>
+  </div>
+
+  <!-- Business Settings -->
+  <section class="panel" data-panel="business">
+    <div class="panel__header"><h2>Business & Contact Information</h2></div>
+    <form class="panel__body stack-md" data-settings-form="business">
+      <div class="form-grid-2">
+        <div class="field"><label>Business Name</label><input name="name" value={settings.business.name} required /></div>
+        <div class="field"><label>Short Name</label><input name="shortName" value={settings.business.shortName} required /></div>
+        <div class="field"><label>Established (Display)</label><input name="established" value={settings.business.established} required /></div>
+        <div class="field"><label>Established (ISO Date)</label><input name="establishedIso" type="date" value={settings.business.establishedIso} required /></div>
+      </div>
+      <div class="field"><label>Full Address</label><input name="address" value={settings.business.address} required /></div>
+      <div class="form-grid-2">
+        <div class="field"><label>Street Address</label><input name="streetAddress" value={settings.business.streetAddress} required /></div>
+        <div class="field"><label>City / Locality</label><input name="locality" value={settings.business.locality} required /></div>
+        <div class="field"><label>State / Region</label><input name="region" value={settings.business.region} required /></div>
+        <div class="field"><label>PIN Code</label><input name="postalCode" value={settings.business.postalCode} pattern="\d{6}" required /></div>
+        <div class="field"><label>Country</label><input name="country" value={settings.business.country} required /></div>
+        <div class="field"><label>Phone (Display)</label><input name="phone" value={settings.business.phone} required /></div>
+        <div class="field"><label>Phone Link (tel:)</label><input name="phoneHref" value={settings.business.phoneHref} required /></div>
+        <div class="field"><label>WhatsApp Digits</label><input name="whatsapp" value={settings.business.whatsapp} required /></div>
+        <div class="field"><label>Email</label><input name="email" type="email" value={settings.business.email} required /></div>
+        <div class="field"><label>Business Hours</label><input name="hours" value={settings.business.hours} required /></div>
+      </div>
+      <div class="field"><label>Hours Note</label><input name="hoursNote" value={settings.business.hoursNote} /></div>
+      <div><button type="submit" class="btn btn--primary btn--sm">Save business info</button></div>
+    </form>
+  </section>
+
+  <!-- Homepage Settings -->
+  <section class="panel" data-panel="homepage" hidden>
+    <div class="panel__header"><h2>Homepage Content</h2></div>
+    <form class="panel__body stack-md" data-settings-form="homepage">
+      <div class="field"><label>Hero Eyebrow</label><input name="heroEyebrow" value={settings.homepage.heroEyebrow} required /></div>
+      <div class="field"><label>Hero Heading</label><input name="heroTitle" value={settings.homepage.heroTitle} required /></div>
+      <div class="field"><label>Hero Description</label><textarea name="heroDescription" required>{settings.homepage.heroDescription}</textarea></div>
+      <div class="form-grid-2">
+        <div class="field"><label>Primary CTA Text</label><input name="heroPrimaryCta" value={settings.homepage.heroPrimaryCta} required /></div>
+        <div class="field"><label>Secondary CTA Text</label><input name="heroSecondaryCta" value={settings.homepage.heroSecondaryCta} required /></div>
+      </div>
+      <div class="field"><label>About Summary</label><textarea name="aboutSummary" required>{settings.homepage.aboutSummary}</textarea></div>
+      <div><button type="submit" class="btn btn--primary btn--sm">Save homepage copy</button></div>
+    </form>
+  </section>
+
+  <!-- About Settings -->
+  <section class="panel" data-panel="about" hidden>
+    <div class="panel__header"><h2>About Page Content</h2></div>
+    <form class="panel__body stack-md" data-settings-form="about">
+      <div class="field"><label>Introduction Heading</label><input name="introTitle" value={settings.about.introTitle} required /></div>
+      <div class="field"><label>Introduction Body</label><textarea name="introBody" required>{settings.about.introBody}</textarea></div>
+      <div class="field"><label>Mission Heading</label><input name="missionTitle" value={settings.about.missionTitle} required /></div>
+      <div class="field"><label>Mission Body</label><textarea name="missionBody" required>{settings.about.missionBody}</textarea></div>
+      <div class="field"><label>Service Scope Body</label><textarea name="scopeBody" required>{settings.about.scopeBody}</textarea></div>
+      <div><button type="submit" class="btn btn--primary btn--sm">Save about page copy</button></div>
+    </form>
+  </section>
+
+  <!-- Social Settings -->
+  <section class="panel" data-panel="social" hidden>
+    <div class="panel__header"><h2>Social Media Links</h2></div>
+    <form class="panel__body stack-md" data-settings-form="social">
+      <div class="field"><label>Facebook URL</label><input name="facebook" type="url" value={settings.social.facebook} required /></div>
+      <div class="field"><label>Instagram URL</label><input name="instagram" type="url" value={settings.social.instagram} required /></div>
+      <div class="field"><label>YouTube URL</label><input name="youtube" type="url" value={settings.social.youtube} required /></div>
+      <div><button type="submit" class="btn btn--primary btn--sm">Save social links</button></div>
+    </form>
+  </section>
+
+  <!-- SEO Settings -->
+  <section class="panel" data-panel="seo" hidden>
+    <div class="panel__header"><h2>SEO Metadata</h2></div>
+    <form class="panel__body stack-md" data-settings-form="seo">
+      <div class="form-grid-2">
+        <div class="field"><label>Default Title</label><input name="defaultTitle" value={settings.seo.defaultTitle} required /></div>
+        <div class="field"><label>Home Title</label><input name="homeTitle" value={settings.seo.homeTitle} required /></div>
+      </div>
+      <div class="field"><label>Default Meta Description</label><textarea name="defaultDescription" style="min-height:72px;" required>{settings.seo.defaultDescription}</textarea></div>
+      <div class="field"><label>Home Meta Description</label><textarea name="homeDescription" style="min-height:72px;" required>{settings.seo.homeDescription}</textarea></div>
+      <div class="form-grid-2">
+        <div class="field"><label>About Title</label><input name="aboutTitle" value={settings.seo.aboutTitle} required /></div>
+        <div class="field"><label>Services Title</label><input name="servicesTitle" value={settings.seo.servicesTitle} required /></div>
+      </div>
+      <div class="field"><label>About Description</label><textarea name="aboutDescription" style="min-height:72px;" required>{settings.seo.aboutDescription}</textarea></div>
+      <div class="field"><label>Services Description</label><textarea name="servicesDescription" style="min-height:72px;" required>{settings.seo.servicesDescription}</textarea></div>
+      <div class="form-grid-2">
+        <div class="field"><label>Projects Title</label><input name="projectsTitle" value={settings.seo.projectsTitle} required /></div>
+        <div class="field"><label>Contact Title</label><input name="contactTitle" value={settings.seo.contactTitle} required /></div>
+      </div>
+      <div class="field"><label>Projects Description</label><textarea name="projectsDescription" style="min-height:72px;" required>{settings.seo.projectsDescription}</textarea></div>
+      <div class="field"><label>Contact Description</label><textarea name="contactDescription" style="min-height:72px;" required>{settings.seo.contactDescription}</textarea></div>
+      <div><button type="submit" class="btn btn--primary btn--sm">Save SEO settings</button></div>
+    </form>
+  </section>
+
+  <!-- Admin Account & Password -->
+  <section class="panel" data-panel="account" hidden>
+    <div class="panel__header"><h2>Administrator Password</h2></div>
+    <form class="panel__body stack-md" id="pw-form" style="max-width: 440px;">
+      <p class="field-hint">
+        Secret environment variables and API keys are never displayed in this panel. Manage them in
+        Vercel Project Settings.
+      </p>
+      <div class="field">
+        <label for="acct-pw">New password (min 12 characters)</label>
+        <input id="acct-pw" name="password" type="password" autocomplete="new-password" minlength="12" required />
+      </div>
+      <div class="field">
+        <label for="acct-pw2">Confirm new password</label>
+        <input id="acct-pw2" name="confirm" type="password" autocomplete="new-password" minlength="12" required />
+      </div>
+      <div>
+        <button type="submit" class="btn btn--navy btn--sm">Update password</button>
+      </div>
+    </form>
+  </section>
+</AdminLayout>
+
+<script>
+  const feedback = document.getElementById('set-feedback') as HTMLElement;
+  const tabs = document.querySelectorAll<HTMLButtonElement>('[data-tab]');
+  const panels = document.querySelectorAll<HTMLElement>('[data-panel]');
+
+  function showMsg(type: 'success' | 'error', text: string) {
+    feedback.hidden = false;
+    feedback.className = `alert alert--${type} feedback-banner`;
+    feedback.textContent = text;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.tab;
+      tabs.forEach((t) => {
+        const active = t.dataset.tab === target;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      panels.forEach((p) => {
+        p.hidden = p.dataset.panel !== target;
+      });
+    });
+  });
+
+  document.querySelectorAll<HTMLFormElement>('[data-settings-form]').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const key = form.dataset.settingsForm;
+      const fd = new FormData(form);
+      const value: Record<string, string> = {};
+      fd.forEach((v, k) => {
+        value[k] = String(v).trim();
+      });
+
+      const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/admin/settings', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key, value }),
+        });
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (!res.ok) {
+          showMsg('error', data?.error || 'Could not save settings.');
+          return;
+        }
+        showMsg('success', `Saved "${key}" settings. Public pages reflect updates within ~60 seconds.`);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  });
+
+  const pwForm = document.getElementById('pw-form') as HTMLFormElement;
+  pwForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(pwForm);
+    const password = String(fd.get('password') || '');
+    const confirm = String(fd.get('confirm') || '');
+    if (password !== confirm) {
+      showMsg('error', 'New passwords do not match.');
+      return;
+    }
+    const res = await fetch('/api/auth/update-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    const data = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    if (res.ok) {
+      pwForm.reset();
+      showMsg('success', data?.message || 'Password updated successfully.');
+    } else {
+      showMsg('error', data?.error || 'Failed to update password.');
+    }
+  });
+</script>

@@ -1,0 +1,345 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="Services">
+  <div id="svc-feedback" class="alert feedback-banner" hidden role="status"></div>
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Manage Services</h2>
+      <button type="button" class="btn btn--primary btn--sm" id="svc-add-btn">Add service</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Title</th>
+            <th>Category</th>
+            <th>Visibility</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="svc-tbody">
+          <tr><td colspan="5" class="empty-state">Loading services…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <dialog id="svc-dialog" class="admin-dialog" aria-labelledby="svc-dialog-title">
+    <form id="svc-form" method="dialog">
+      <div class="dialog__head">
+        <h3 id="svc-dialog-title">Add Service</h3>
+        <button type="button" class="btn btn--outline btn--sm" id="svc-cancel">Close</button>
+      </div>
+      <div class="dialog__body">
+        <input type="hidden" name="id" />
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="svc-title">Title *</label>
+            <input id="svc-title" name="title" type="text" required minlength="2" maxlength="120" />
+          </div>
+          <div class="field">
+            <label for="svc-slug">Slug (optional)</label>
+            <input id="svc-slug" name="slug" type="text" placeholder="auto-generated-from-title" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="svc-category">Category *</label>
+            <select id="svc-category" name="category" required>
+              <option value="installation">Installation</option>
+              <option value="system">System Type</option>
+              <option value="subsidy">Subsidy / Documentation</option>
+              <option value="maintenance">Maintenance / Repair</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="svc-order">Display order</label>
+            <input id="svc-order" name="display_order" type="number" min="0" max="10000" value="0" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="svc-icon">Icon</label>
+          <select id="svc-icon" name="icon_name">
+            <option value="sun">Sun</option>
+            <option value="home">Home</option>
+            <option value="building">Building</option>
+            <option value="grid">Grid</option>
+            <option value="layers">Layers</option>
+            <option value="battery">Battery</option>
+            <option value="wrench">Wrench</option>
+            <option value="file-check">File Check</option>
+            <option value="clipboard">Clipboard</option>
+            <option value="activity">Activity</option>
+            <option value="shield-check">Shield Check</option>
+            <option value="droplets">Droplets</option>
+            <option value="cpu">CPU / Inverter</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="svc-summary">Summary (card text) *</label>
+          <textarea id="svc-summary" name="summary" required minlength="10" maxlength="300" style="min-height:72px;"></textarea>
+        </div>
+        <div class="field">
+          <label for="svc-desc">Full description *</label>
+          <textarea id="svc-desc" name="description" required minlength="10" maxlength="3000"></textarea>
+        </div>
+        <div class="field">
+          <label for="svc-suit">Who it is suitable for *</label>
+          <textarea id="svc-suit" name="suitable_for" required minlength="5" maxlength="600" style="min-height:72px;"></textarea>
+        </div>
+        <div class="field">
+          <label for="svc-cons">Key considerations (one per line)</label>
+          <textarea id="svc-cons" name="key_considerations" placeholder="One consideration per line"></textarea>
+        </div>
+        <div class="check-row">
+          <label><input type="checkbox" name="is_featured" /> Featured on homepage</label>
+          <label><input type="checkbox" name="is_published" checked /> Published</label>
+        </div>
+      </div>
+      <div class="dialog__foot">
+        <button type="submit" class="btn btn--primary btn--sm" id="svc-save-btn">Save service</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="svc-del-dialog" class="admin-dialog" style="width:min(420px,94vw);">
+    <div class="dialog__head"><h3>Delete service?</h3></div>
+    <div class="dialog__body"><p id="svc-del-text"></p></div>
+    <div class="dialog__foot">
+      <button type="button" class="btn btn--outline btn--sm" id="svc-del-cancel">Cancel</button>
+      <button type="button" class="btn btn--danger btn--sm" id="svc-del-confirm">Delete</button>
+    </div>
+  </dialog>
+</AdminLayout>
+
+<script>
+  interface ServiceRow {
+    id: string;
+    slug: string;
+    title: string;
+    category: 'installation' | 'system' | 'subsidy' | 'maintenance';
+    summary: string;
+    description: string;
+    suitable_for: string;
+    key_considerations: string[];
+    icon_name: string;
+    display_order: number;
+    is_featured: boolean;
+    is_published: boolean;
+  }
+
+  const tbody = document.getElementById('svc-tbody') as HTMLTableSectionElement;
+  const feedback = document.getElementById('svc-feedback') as HTMLElement;
+  const addBtn = document.getElementById('svc-add-btn') as HTMLButtonElement;
+  const dialog = document.getElementById('svc-dialog') as HTMLDialogElement;
+  const dialogTitle = document.getElementById('svc-dialog-title') as HTMLElement;
+  const form = document.getElementById('svc-form') as HTMLFormElement;
+  const cancelBtn = document.getElementById('svc-cancel') as HTMLButtonElement;
+  const saveBtn = document.getElementById('svc-save-btn') as HTMLButtonElement;
+
+  const delDialog = document.getElementById('svc-del-dialog') as HTMLDialogElement;
+  const delText = document.getElementById('svc-del-text') as HTMLElement;
+  const delCancel = document.getElementById('svc-del-cancel') as HTMLButtonElement;
+  const delConfirm = document.getElementById('svc-del-confirm') as HTMLButtonElement;
+  let pendingDeleteId: string | null = null;
+
+  function showMsg(type: 'success' | 'error', text: string) {
+    feedback.hidden = false;
+    feedback.className = `alert alert--${type} feedback-banner`;
+    feedback.textContent = text;
+  }
+
+  function openForm(item?: ServiceRow) {
+    form.reset();
+    dialogTitle.textContent = item ? 'Edit Service' : 'Add Service';
+    (form.elements.namedItem('id') as HTMLInputElement).value = item?.id || '';
+    (form.elements.namedItem('title') as HTMLInputElement).value = item?.title || '';
+    (form.elements.namedItem('slug') as HTMLInputElement).value = item?.slug || '';
+    (form.elements.namedItem('category') as HTMLSelectElement).value = item?.category || 'installation';
+    (form.elements.namedItem('display_order') as HTMLInputElement).value = String(item?.display_order ?? 0);
+    (form.elements.namedItem('icon_name') as HTMLSelectElement).value = item?.icon_name || 'sun';
+    (form.elements.namedItem('summary') as HTMLTextAreaElement).value = item?.summary || '';
+    (form.elements.namedItem('description') as HTMLTextAreaElement).value = item?.description || '';
+    (form.elements.namedItem('suitable_for') as HTMLTextAreaElement).value = item?.suitable_for || '';
+    (form.elements.namedItem('key_considerations') as HTMLTextAreaElement).value = (
+      item?.key_considerations || []
+    ).join('\n');
+    (form.elements.namedItem('is_featured') as HTMLInputElement).checked = Boolean(item?.is_featured);
+    (form.elements.namedItem('is_published') as HTMLInputElement).checked = item ? item.is_published : true;
+    dialog.showModal();
+  }
+
+  async function loadServices() {
+    try {
+      const res = await fetch('/api/admin/services');
+      if (!res.ok) throw new Error();
+      const { items } = (await res.json()) as { items: ServiceRow[] };
+      tbody.replaceChildren();
+      if (items.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 5;
+        td.className = 'empty-state';
+        td.textContent = 'No services in database yet. Run supabase/seed.sql or click "Add service".';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      for (const s of items) {
+        const tr = document.createElement('tr');
+
+        const tdOrd = document.createElement('td');
+        tdOrd.className = 'tabular';
+        tdOrd.textContent = String(s.display_order);
+
+        const tdTitle = document.createElement('td');
+        const strong = document.createElement('strong');
+        strong.textContent = s.title;
+        const slugDiv = document.createElement('div');
+        slugDiv.style.fontSize = '0.78rem';
+        slugDiv.style.color = 'var(--text-subtle)';
+        slugDiv.textContent = s.slug;
+        tdTitle.append(strong, slugDiv);
+
+        const tdCat = document.createElement('td');
+        tdCat.textContent = s.category;
+
+        const tdVis = document.createElement('td');
+        const b1 = document.createElement('span');
+        b1.className = s.is_published ? 'badge badge--success' : 'badge';
+        b1.textContent = s.is_published ? 'Published' : 'Hidden';
+        tdVis.appendChild(b1);
+        if (s.is_featured) {
+          const b2 = document.createElement('span');
+          b2.className = 'badge badge--amber';
+          b2.style.marginLeft = '0.35rem';
+          b2.textContent = 'Featured';
+          tdVis.appendChild(b2);
+        }
+
+        const tdAct = document.createElement('td');
+        const wrap = document.createElement('div');
+        wrap.className = 'row-actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn btn--outline btn--sm';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => openForm(s));
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'btn btn--outline btn--sm';
+        toggleBtn.textContent = s.is_published ? 'Unpublish' : 'Publish';
+        toggleBtn.addEventListener('click', async () => {
+          const r = await fetch('/api/admin/services', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: s.id, is_published: !s.is_published }),
+          });
+          if (r.ok) {
+            showMsg('success', `Service "${s.title}" updated.`);
+            loadServices();
+          } else showMsg('error', 'Failed to update visibility.');
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn--outline btn--sm';
+        delBtn.style.color = '#8b2620';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', () => {
+          pendingDeleteId = s.id;
+          delText.textContent = `Delete service "${s.title}" permanently?`;
+          delDialog.showModal();
+        });
+
+        wrap.append(editBtn, toggleBtn, delBtn);
+        tdAct.appendChild(wrap);
+        tr.append(tdOrd, tdTitle, tdCat, tdVis, tdAct);
+        tbody.appendChild(tr);
+      }
+    } catch {
+      tbody.replaceChildren();
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 5;
+      td.className = 'empty-state';
+      td.textContent = 'Failed to load services.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    saveBtn.disabled = true;
+    const fd = new FormData(form);
+    const id = String(fd.get('id') || '').trim();
+    const rawSlug = String(fd.get('slug') || '').trim();
+    const considerations = String(fd.get('key_considerations') || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const payload: Record<string, unknown> = {
+      title: String(fd.get('title') || '').trim(),
+      category: String(fd.get('category') || 'installation'),
+      display_order: Number(fd.get('display_order') || 0),
+      icon_name: String(fd.get('icon_name') || 'sun'),
+      summary: String(fd.get('summary') || '').trim(),
+      description: String(fd.get('description') || '').trim(),
+      suitable_for: String(fd.get('suitable_for') || '').trim(),
+      key_considerations: considerations,
+      is_featured: (form.elements.namedItem('is_featured') as HTMLInputElement).checked,
+      is_published: (form.elements.namedItem('is_published') as HTMLInputElement).checked,
+    };
+    if (rawSlug) payload.slug = rawSlug;
+    if (id) payload.id = id;
+
+    try {
+      const res = await fetch('/api/admin/services', {
+        method: id ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        showMsg('error', data?.error || 'Could not save service.');
+        return;
+      }
+      dialog.close();
+      showMsg('success', id ? 'Service updated.' : 'Service created.');
+      await loadServices();
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  addBtn.addEventListener('click', () => openForm());
+  cancelBtn.addEventListener('click', () => dialog.close());
+  delCancel.addEventListener('click', () => {
+    pendingDeleteId = null;
+    delDialog.close();
+  });
+  delConfirm.addEventListener('click', async () => {
+    if (!pendingDeleteId) return;
+    const res = await fetch(`/api/admin/services?id=${encodeURIComponent(pendingDeleteId)}`, {
+      method: 'DELETE',
+    });
+    delDialog.close();
+    pendingDeleteId = null;
+    if (res.ok) {
+      showMsg('success', 'Service deleted.');
+      loadServices();
+    } else showMsg('error', 'Failed to delete service.');
+  });
+
+  loadServices();
+</script>

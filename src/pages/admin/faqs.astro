@@ -1,0 +1,258 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="FAQs">
+  <div id="faq-feedback" class="alert feedback-banner" hidden role="status"></div>
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Manage FAQs</h2>
+      <button type="button" class="btn btn--primary btn--sm" id="faq-add-btn">Add FAQ</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Question</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="faq-tbody">
+          <tr><td colspan="4" class="empty-state">Loading FAQs…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <dialog id="faq-dialog" class="admin-dialog" aria-labelledby="faq-dialog-title">
+    <form id="faq-form" method="dialog">
+      <div class="dialog__head">
+        <h3 id="faq-dialog-title">Add FAQ</h3>
+        <button type="button" class="btn btn--outline btn--sm" id="faq-cancel">Close</button>
+      </div>
+      <div class="dialog__body">
+        <input type="hidden" name="id" />
+        <div class="field">
+          <label for="faq-q">Question *</label>
+          <input id="faq-q" name="question" type="text" required minlength="5" maxlength="260" />
+        </div>
+        <div class="field">
+          <label for="faq-a">Answer *</label>
+          <textarea id="faq-a" name="answer" required minlength="10" maxlength="2000"></textarea>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="faq-order">Display order</label>
+            <input id="faq-order" name="display_order" type="number" min="0" value="0" />
+          </div>
+          <div class="check-row" style="align-items:end; padding-bottom:0.65rem;">
+            <label><input type="checkbox" name="is_published" checked /> Published</label>
+          </div>
+        </div>
+      </div>
+      <div class="dialog__foot">
+        <button type="submit" class="btn btn--primary btn--sm" id="faq-save-btn">Save FAQ</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="faq-del-dialog" class="admin-dialog" style="width:min(420px,94vw);">
+    <div class="dialog__head"><h3>Delete FAQ?</h3></div>
+    <div class="dialog__body"><p id="faq-del-text"></p></div>
+    <div class="dialog__foot">
+      <button type="button" class="btn btn--outline btn--sm" id="faq-del-cancel">Cancel</button>
+      <button type="button" class="btn btn--danger btn--sm" id="faq-del-confirm">Delete</button>
+    </div>
+  </dialog>
+</AdminLayout>
+
+<script>
+  interface FaqRow {
+    id: string;
+    question: string;
+    answer: string;
+    display_order: number;
+    is_published: boolean;
+  }
+
+  const tbody = document.getElementById('faq-tbody') as HTMLTableSectionElement;
+  const feedback = document.getElementById('faq-feedback') as HTMLElement;
+  const addBtn = document.getElementById('faq-add-btn') as HTMLButtonElement;
+  const dialog = document.getElementById('faq-dialog') as HTMLDialogElement;
+  const dialogTitle = document.getElementById('faq-dialog-title') as HTMLElement;
+  const form = document.getElementById('faq-form') as HTMLFormElement;
+  const cancelBtn = document.getElementById('faq-cancel') as HTMLButtonElement;
+  const saveBtn = document.getElementById('faq-save-btn') as HTMLButtonElement;
+
+  const delDialog = document.getElementById('faq-del-dialog') as HTMLDialogElement;
+  const delText = document.getElementById('faq-del-text') as HTMLElement;
+  const delCancel = document.getElementById('faq-del-cancel') as HTMLButtonElement;
+  const delConfirm = document.getElementById('faq-del-confirm') as HTMLButtonElement;
+  let pendingDeleteId: string | null = null;
+
+  function showMsg(type: 'success' | 'error', text: string) {
+    feedback.hidden = false;
+    feedback.className = `alert alert--${type} feedback-banner`;
+    feedback.textContent = text;
+  }
+
+  function openForm(item?: FaqRow) {
+    form.reset();
+    dialogTitle.textContent = item ? 'Edit FAQ' : 'Add FAQ';
+    (form.elements.namedItem('id') as HTMLInputElement).value = item?.id || '';
+    (form.elements.namedItem('question') as HTMLInputElement).value = item?.question || '';
+    (form.elements.namedItem('answer') as HTMLTextAreaElement).value = item?.answer || '';
+    (form.elements.namedItem('display_order') as HTMLInputElement).value = String(item?.display_order ?? 0);
+    (form.elements.namedItem('is_published') as HTMLInputElement).checked = item ? item.is_published : true;
+    dialog.showModal();
+  }
+
+  async function loadFaqs() {
+    try {
+      const res = await fetch('/api/admin/faqs');
+      if (!res.ok) throw new Error();
+      const { items } = (await res.json()) as { items: FaqRow[] };
+      tbody.replaceChildren();
+      if (items.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.className = 'empty-state';
+        td.textContent = 'No FAQs saved yet. Run supabase/seed.sql or click "Add FAQ".';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      for (const f of items) {
+        const tr = document.createElement('tr');
+        const tdOrd = document.createElement('td');
+        tdOrd.className = 'tabular';
+        tdOrd.textContent = String(f.display_order);
+
+        const tdQ = document.createElement('td');
+        const q = document.createElement('strong');
+        q.textContent = f.question;
+        const a = document.createElement('div');
+        a.style.fontSize = '0.84rem';
+        a.style.color = 'var(--text-muted)';
+        a.style.marginTop = '0.2rem';
+        a.textContent = f.answer.slice(0, 140) + (f.answer.length > 140 ? '…' : '');
+        tdQ.append(q, a);
+
+        const tdVis = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = f.is_published ? 'badge badge--success' : 'badge';
+        badge.textContent = f.is_published ? 'Published' : 'Hidden';
+        tdVis.appendChild(badge);
+
+        const tdAct = document.createElement('td');
+        const wrap = document.createElement('div');
+        wrap.className = 'row-actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn btn--outline btn--sm';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => openForm(f));
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'btn btn--outline btn--sm';
+        toggleBtn.textContent = f.is_published ? 'Unpublish' : 'Publish';
+        toggleBtn.addEventListener('click', async () => {
+          const r = await fetch('/api/admin/faqs', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: f.id, is_published: !f.is_published }),
+          });
+          if (r.ok) {
+            showMsg('success', 'FAQ visibility updated.');
+            loadFaqs();
+          } else showMsg('error', 'Update failed.');
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn--outline btn--sm';
+        delBtn.style.color = '#8b2620';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', () => {
+          pendingDeleteId = f.id;
+          delText.textContent = `Delete FAQ "${f.question}" permanently?`;
+          delDialog.showModal();
+        });
+
+        wrap.append(editBtn, toggleBtn, delBtn);
+        tdAct.appendChild(wrap);
+        tr.append(tdOrd, tdQ, tdVis, tdAct);
+        tbody.appendChild(tr);
+      }
+    } catch {
+      tbody.replaceChildren();
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 4;
+      td.className = 'empty-state';
+      td.textContent = 'Failed to load FAQs.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    saveBtn.disabled = true;
+    const fd = new FormData(form);
+    const id = String(fd.get('id') || '').trim();
+    const payload: Record<string, unknown> = {
+      question: String(fd.get('question') || '').trim(),
+      answer: String(fd.get('answer') || '').trim(),
+      display_order: Number(fd.get('display_order') || 0),
+      is_published: (form.elements.namedItem('is_published') as HTMLInputElement).checked,
+    };
+    if (id) payload.id = id;
+    try {
+      const res = await fetch('/api/admin/faqs', {
+        method: id ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        showMsg('error', data?.error || 'Could not save FAQ.');
+        return;
+      }
+      dialog.close();
+      showMsg('success', id ? 'FAQ updated.' : 'FAQ added.');
+      loadFaqs();
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  addBtn.addEventListener('click', () => openForm());
+  cancelBtn.addEventListener('click', () => dialog.close());
+  delCancel.addEventListener('click', () => {
+    pendingDeleteId = null;
+    delDialog.close();
+  });
+  delConfirm.addEventListener('click', async () => {
+    if (!pendingDeleteId) return;
+    const res = await fetch(`/api/admin/faqs?id=${encodeURIComponent(pendingDeleteId)}`, {
+      method: 'DELETE',
+    });
+    delDialog.close();
+    pendingDeleteId = null;
+    if (res.ok) {
+      showMsg('success', 'FAQ deleted.');
+      loadFaqs();
+    } else showMsg('error', 'Failed to delete FAQ.');
+  });
+
+  loadFaqs();
+</script>

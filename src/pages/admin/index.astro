@@ -1,0 +1,206 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { createSupabaseServerClient } from '../../lib/supabase';
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request);
+
+let totalEnquiries = 0;
+let newEnquiries = 0;
+let readEnquiries = 0;
+let repliedEnquiries = 0;
+let archivedEnquiries = 0;
+let publishedProjects = 0;
+let draftProjects = 0;
+let publishedServices = 0;
+let totalServices = 0;
+let publishedFaqs = 0;
+let totalFaqs = 0;
+let settingsCount = 0;
+let recentEnquiries: Array<{
+  id: string;
+  name: string;
+  phone: string;
+  service_requested: string;
+  status: string;
+  created_at: string;
+}> = [];
+let loadError = '';
+
+if (supabase) {
+  try {
+    const [
+      totE,
+      newE,
+      readE,
+      repE,
+      arcE,
+      pubP,
+      drfP,
+      pubS,
+      totS,
+      pubF,
+      totF,
+      setC,
+      recentE,
+    ] = await Promise.all([
+      supabase.from('enquiries').select('id', { count: 'exact', head: true }),
+      supabase.from('enquiries').select('id', { count: 'exact', head: true }).eq('status', 'new'),
+      supabase.from('enquiries').select('id', { count: 'exact', head: true }).eq('status', 'read'),
+      supabase.from('enquiries').select('id', { count: 'exact', head: true }).eq('status', 'replied'),
+      supabase.from('enquiries').select('id', { count: 'exact', head: true }).eq('status', 'archived'),
+      supabase.from('projects').select('id', { count: 'exact', head: true }).eq('status', 'published'),
+      supabase.from('projects').select('id', { count: 'exact', head: true }).eq('status', 'draft'),
+      supabase.from('services').select('id', { count: 'exact', head: true }).eq('is_published', true),
+      supabase.from('services').select('id', { count: 'exact', head: true }),
+      supabase.from('faqs').select('id', { count: 'exact', head: true }).eq('is_published', true),
+      supabase.from('faqs').select('id', { count: 'exact', head: true }),
+      supabase.from('site_settings').select('key', { count: 'exact', head: true }),
+      supabase
+        .from('enquiries')
+        .select('id, name, phone, service_requested, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(5),
+    ]);
+
+    totalEnquiries = totE.count ?? 0;
+    newEnquiries = newE.count ?? 0;
+    readEnquiries = readE.count ?? 0;
+    repliedEnquiries = repE.count ?? 0;
+    archivedEnquiries = arcE.count ?? 0;
+    publishedProjects = pubP.count ?? 0;
+    draftProjects = drfP.count ?? 0;
+    publishedServices = pubS.count ?? 0;
+    totalServices = totS.count ?? 0;
+    publishedFaqs = pubF.count ?? 0;
+    totalFaqs = totF.count ?? 0;
+    settingsCount = setC.count ?? 0;
+    recentEnquiries = recentE.data ?? [];
+  } catch {
+    loadError = 'Unable to load live database counts.';
+  }
+}
+
+const statusBadge: Record<string, string> = {
+  new: 'badge badge--amber',
+  read: 'badge badge--navy',
+  replied: 'badge badge--success',
+  archived: 'badge',
+};
+---
+
+<AdminLayout title="Overview">
+  {loadError && <div class="alert alert--error feedback-banner">{loadError}</div>}
+
+  <div class="stat-grid" aria-label="Enquiry statistics">
+    <div class="stat-card">
+      <div class="stat-card__label">Total Enquiries</div>
+      <div class="stat-card__value tabular">{totalEnquiries}</div>
+      <div class="stat-card__hint">Stored in Supabase</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">New</div>
+      <div class="stat-card__value tabular">{newEnquiries}</div>
+      <div class="stat-card__hint">Awaiting review</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Read</div>
+      <div class="stat-card__value tabular">{readEnquiries}</div>
+      <div class="stat-card__hint">Opened</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Replied</div>
+      <div class="stat-card__value tabular">{repliedEnquiries}</div>
+      <div class="stat-card__hint">Followed up</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Archived</div>
+      <div class="stat-card__value tabular">{archivedEnquiries}</div>
+      <div class="stat-card__hint">Closed records</div>
+    </div>
+  </div>
+
+  <div class="stat-grid" style="margin-top: 1rem;" aria-label="Website content status">
+    <div class="stat-card">
+      <div class="stat-card__label">Published Projects</div>
+      <div class="stat-card__value tabular">{publishedProjects}</div>
+      <div class="stat-card__hint">Visible on /projects</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Draft Projects</div>
+      <div class="stat-card__value tabular">{draftProjects}</div>
+      <div class="stat-card__hint">Private until published</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Services Live</div>
+      <div class="stat-card__value tabular">{publishedServices}/{totalServices}</div>
+      <div class="stat-card__hint">Published vs total</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">FAQs Live</div>
+      <div class="stat-card__value tabular">{publishedFaqs}/{totalFaqs}</div>
+      <div class="stat-card__hint">Published vs total</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Settings Sections</div>
+      <div class="stat-card__value tabular">{settingsCount}/5</div>
+      <div class="stat-card__hint">Database overrides saved</div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top: 1.5rem;">
+    <div class="panel__header">
+      <h2>Recent Enquiries</h2>
+      <a href="/admin/enquiries" class="btn btn--outline btn--sm">Manage all enquiries</a>
+    </div>
+    <div class="table-wrap">
+      {recentEnquiries.length === 0 ? (
+        <div class="empty-state">No customer enquiries recorded yet.</div>
+      ) : (
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Name</th>
+              <th>Phone</th>
+              <th>Service</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {recentEnquiries.map((item) => (
+              <tr>
+                <td class="tabular">
+                  {new Date(item.created_at).toLocaleDateString('en-IN', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </td>
+                <td><strong>{item.name}</strong></td>
+                <td class="tabular">{item.phone}</td>
+                <td>{item.service_requested}</td>
+                <td>
+                  <span class={statusBadge[item.status] || 'badge'}>{item.status}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top: 1.5rem;">
+    <div class="panel__header">
+      <h2>Quick Content Actions</h2>
+    </div>
+    <div class="panel__body" style="display:flex; flex-wrap:wrap; gap:0.75rem;">
+      <a href="/admin/enquiries" class="btn btn--primary btn--sm">Open Enquiries</a>
+      <a href="/admin/projects" class="btn btn--navy btn--sm">Add Real Project</a>
+      <a href="/admin/services" class="btn btn--outline btn--sm">Manage Services</a>
+      <a href="/admin/faqs" class="btn btn--outline btn--sm">Manage FAQs</a>
+      <a href="/admin/media" class="btn btn--outline btn--sm">Upload Media</a>
+      <a href="/admin/settings" class="btn btn--outline btn--sm">Edit Business Info & SEO</a>
+    </div>
+  </div>
+</AdminLayout>

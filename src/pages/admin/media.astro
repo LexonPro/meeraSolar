@@ -1,0 +1,280 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="Media Library">
+  <div id="med-feedback" class="alert feedback-banner" hidden role="status"></div>
+
+  <div class="panel" style="margin-bottom: 1.5rem;">
+    <div class="panel__header">
+      <h2>Upload Image</h2>
+      <span class="badge badge--navy">JPEG / PNG / WebP / AVIF · Max 5 MB</span>
+    </div>
+    <div class="panel__body">
+      <form id="med-upload-form" class="stack-md">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="med-file">Image file *</label>
+            <input
+              id="med-file"
+              name="file"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="med-project">Link to project (optional)</label>
+            <select id="med-project" name="project_id">
+              <option value="">Unlinked</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="med-alt">Descriptive alt text *</label>
+          <input
+            id="med-alt"
+            name="alt_text"
+            type="text"
+            required
+            minlength="2"
+            maxlength="240"
+            placeholder="Describe the installation or equipment accurately"
+          />
+        </div>
+        <div id="med-preview-wrap" hidden>
+          <img
+            id="med-preview-img"
+            alt="Selected upload preview"
+            style="max-height:180px; border-radius:8px; border:1px solid var(--border);"
+          />
+        </div>
+        <div>
+          <button type="submit" class="btn btn--primary btn--sm" id="med-upload-btn">
+            Validate & Upload (WebP)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Stored Media</h2>
+      <span id="med-count" class="field-hint">0 files</span>
+    </div>
+    <div class="panel__body">
+      <div id="med-grid" class="media-grid">
+        <p class="empty-state">Loading media library…</p>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="med-del-dialog" class="admin-dialog" style="width:min(420px,94vw);">
+    <div class="dialog__head"><h3>Delete image?</h3></div>
+    <div class="dialog__body"><p id="med-del-text"></p></div>
+    <div class="dialog__foot">
+      <button type="button" class="btn btn--outline btn--sm" id="med-del-cancel">Cancel</button>
+      <button type="button" class="btn btn--danger btn--sm" id="med-del-confirm">Delete</button>
+    </div>
+  </dialog>
+</AdminLayout>
+
+<script>
+  interface MediaRow {
+    id: string;
+    project_id: string | null;
+    public_url: string;
+    alt_text: string;
+    file_size_bytes: number;
+    width: number | null;
+    height: number | null;
+  }
+
+  interface ProjectOpt {
+    id: string;
+    title: string;
+  }
+
+  const feedback = document.getElementById('med-feedback') as HTMLElement;
+  const uploadForm = document.getElementById('med-upload-form') as HTMLFormElement;
+  const fileInput = document.getElementById('med-file') as HTMLInputElement;
+  const previewWrap = document.getElementById('med-preview-wrap') as HTMLElement;
+  const previewImg = document.getElementById('med-preview-img') as HTMLImageElement;
+  const uploadBtn = document.getElementById('med-upload-btn') as HTMLButtonElement;
+  const projectSelect = document.getElementById('med-project') as HTMLSelectElement;
+  const grid = document.getElementById('med-grid') as HTMLElement;
+  const countEl = document.getElementById('med-count') as HTMLElement;
+
+  const delDialog = document.getElementById('med-del-dialog') as HTMLDialogElement;
+  const delText = document.getElementById('med-del-text') as HTMLElement;
+  const delCancel = document.getElementById('med-del-cancel') as HTMLButtonElement;
+  const delConfirm = document.getElementById('med-del-confirm') as HTMLButtonElement;
+  let pendingDeleteId: string | null = null;
+  let projectsCache: ProjectOpt[] = [];
+
+  function showMsg(type: 'success' | 'error', text: string) {
+    feedback.hidden = false;
+    feedback.className = `alert alert--${type} feedback-banner`;
+    feedback.textContent = text;
+  }
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (!file) {
+      previewWrap.hidden = true;
+      return;
+    }
+    if (previewImg.src.startsWith('blob:')) URL.revokeObjectURL(previewImg.src);
+    previewImg.src = URL.createObjectURL(file);
+    previewWrap.hidden = false;
+  });
+
+  async function loadAll() {
+    const [mRes, pRes] = await Promise.all([
+      fetch('/api/admin/media'),
+      fetch('/api/admin/projects'),
+    ]);
+
+    if (pRes.ok) {
+      const pData = (await pRes.json()) as { items: ProjectOpt[] };
+      projectsCache = pData.items || [];
+      projectSelect.replaceChildren();
+      const blank = document.createElement('option');
+      blank.value = '';
+      blank.textContent = 'Unlinked';
+      projectSelect.appendChild(blank);
+      for (const p of projectsCache) {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.title;
+        projectSelect.appendChild(opt);
+      }
+    }
+
+    grid.replaceChildren();
+    if (!mRes.ok) {
+      const p = document.createElement('p');
+      p.className = 'empty-state';
+      p.textContent = 'Failed to load media library.';
+      grid.appendChild(p);
+      return;
+    }
+
+    const { items } = (await mRes.json()) as { items: MediaRow[] };
+    countEl.textContent = `${items.length} file${items.length === 1 ? '' : 's'}`;
+    if (items.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'empty-state';
+      p.textContent = 'No uploaded images yet.';
+      grid.appendChild(p);
+      return;
+    }
+
+    for (const m of items) {
+      const card = document.createElement('article');
+      card.className = 'media-card';
+
+      const img = document.createElement('img');
+      img.className = 'media-card__img';
+      img.src = m.public_url;
+      img.alt = m.alt_text;
+      img.loading = 'lazy';
+
+      const body = document.createElement('div');
+      body.className = 'media-card__body';
+
+      const altInput = document.createElement('input');
+      altInput.type = 'text';
+      altInput.value = m.alt_text;
+      altInput.maxLength = 240;
+      altInput.setAttribute('aria-label', 'Alt text');
+
+      const meta = document.createElement('div');
+      meta.className = 'field-hint tabular';
+      meta.textContent = `${Math.round(m.file_size_bytes / 1024)} KB${m.width && m.height ? ` · ${m.width}×${m.height}` : ''}`;
+
+      const rowActions = document.createElement('div');
+      rowActions.className = 'row-actions';
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'btn btn--navy btn--sm';
+      saveBtn.textContent = 'Save alt';
+      saveBtn.addEventListener('click', async () => {
+        const r = await fetch('/api/admin/media', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: m.id, alt_text: altInput.value.trim() }),
+        });
+        if (r.ok) showMsg('success', 'Alt text updated.');
+        else showMsg('error', 'Failed to update alt text.');
+      });
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn btn--outline btn--sm';
+      copyBtn.textContent = 'Copy URL';
+      copyBtn.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(m.public_url);
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => (copyBtn.textContent = 'Copy URL'), 1500);
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn--outline btn--sm';
+      delBtn.style.color = '#8b2620';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', () => {
+        pendingDeleteId = m.id;
+        delText.textContent = `Permanently delete "${m.alt_text}" from Supabase Storage?`;
+        delDialog.showModal();
+      });
+
+      rowActions.append(saveBtn, copyBtn, delBtn);
+      body.append(altInput, meta, rowActions);
+      card.append(img, body);
+      grid.appendChild(card);
+    }
+  }
+
+  uploadForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    uploadBtn.disabled = true;
+    try {
+      const fd = new FormData(uploadForm);
+      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        showMsg('error', data?.error || 'Upload failed.');
+        return;
+      }
+      uploadForm.reset();
+      previewWrap.hidden = true;
+      showMsg('success', 'Image validated, stripped of EXIF, converted to WebP, and uploaded.');
+      await loadAll();
+    } finally {
+      uploadBtn.disabled = false;
+    }
+  });
+
+  delCancel.addEventListener('click', () => {
+    pendingDeleteId = null;
+    delDialog.close();
+  });
+  delConfirm.addEventListener('click', async () => {
+    if (!pendingDeleteId) return;
+    const res = await fetch(`/api/admin/media?id=${encodeURIComponent(pendingDeleteId)}`, {
+      method: 'DELETE',
+    });
+    delDialog.close();
+    pendingDeleteId = null;
+    if (res.ok) {
+      showMsg('success', 'Image deleted from Storage and database.');
+      loadAll();
+    } else showMsg('error', 'Failed to delete image.');
+  });
+
+  loadAll();
+</script>
