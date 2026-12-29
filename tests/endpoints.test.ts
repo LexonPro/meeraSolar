@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import { POST as enquiryPost } from '../src/pages/api/enquiries';
+import { GET as robotsGet } from '../src/pages/robots.txt';
+import { GET as sitemapGet } from '../src/pages/sitemap.xml';
+import {
+  GET as adminEnqGet,
+  PATCH as adminEnqPatch,
+  DELETE as adminEnqDelete,
+} from '../src/pages/api/admin/enquiries/index';
+import { GET as adminExportGet } from '../src/pages/api/admin/enquiries/export';
+import { POST as adminSvcPost } from '../src/pages/api/admin/services/index';
+import { DELETE as adminPrjDelete } from '../src/pages/api/admin/projects/index';
+import { PATCH as adminSettingsPatch } from '../src/pages/api/admin/settings/index';
+import { POST as adminMediaPost } from '../src/pages/api/admin/media/index';
+import { POST as updatePwPost } from '../src/pages/api/auth/update-password';
+
+const makeJsonReq = (url: string, method: string, body: unknown, ip = '203.0.113.10') =>
+  new Request(url, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-forwarded-for': ip,
+    },
+    body: JSON.stringify(body),
+  });
+
+describe('SEO endpoint outputs', () => {
+  it('robots.txt blocks /admin/ and /api/ and exposes sitemap.xml', async () => {
+    const res = await robotsGet({} as never);
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain('Disallow: /admin/');
+    expect(text).toContain('Disallow: /api/');
+    expect(text).toContain('Sitemap: https://meerasolar.in/sitemap.xml');
+  });
+
+  it('sitemap.xml contains strictly the 5 canonical pages (zero doorway URLs)', async () => {
+    const res = await sitemapGet({} as never);
+    expect(res.status).toBe(200);
+    const xml = await res.text();
+    const locs = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+    expect(locs).toEqual([
+      'https://meerasolar.in/',
+      'https://meerasolar.in/about',
+      'https://meerasolar.in/services',
+      'https://meerasolar.in/projects',
+      'https://meerasolar.in/contact',
+    ]);
+    expect(xml).not.toContain('best-solar-energy-installation-company-in-');
+  });
+});
+
+describe('Public enquiry API validation & security', () => {
+  it('rejects invalid phone numbers with 400', async () => {
+    const res = await enquiryPost({
+      request: makeJsonReq(
+        'http://localhost/api/enquiries',
+        'POST',
+        {
+          name: 'Test User',
+          phone: '12345',
+          service_requested: 'Residential Solar Installation',
+          message: 'Please call me back.',
+        },
+        '203.0.113.21'
+      ),
+    } as never);
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.saved).toBe(false);
+    expect(data.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('rejects honeypot spam submissions with 400', async () => {
+    const res = await enquiryPost({
+      request: makeJsonReq(
+        'http://localhost/api/enquiries',
+        'POST',
+        {
+          name: 'Spam Bot',
+          phone: '9876543210',
+          service_requested: 'Residential Solar Installation',
+          message: 'Buy links here',
+          botcheck: 'filled-by-bot',
+        },
+        '203.0.113.22'
+      ),
+    } as never);
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.saved).toBe(false);
+    expect(data.code).toBe('REJECTED');
+  });
+
+  it('rejects impossibly fast automated submissions with 400', async () => {
+    const res = await enquiryPost({
+      request: makeJsonReq(
+        'http://localhost/api/enquiries',
+        'POST',
+        {
+          name: 'Fast Bot',
+          phone: '9876543210',
+          service_requested: 'Residential Solar Installation',
+          message: 'Submitted in 50ms',
+          form_started_at: Date.now() - 50,
+        },
+        '203.0.113.23'
+      ),
+    } as never);
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.code).toBe('TOO_FAST');
+  });
+
+  it('returns truthful 503 DB_NOT_CONFIGURED when Supabase credentials are missing', async () => {
+    const res = await enquiryPost({
+      request: makeJsonReq(
+        'http://localhost/api/enquiries',
+        'POST',
+        {
+          name: 'Legit User',
+          phone: '9876543210',
+          service_requested: 'Residential Solar Installation',
+          message: 'Checking rooftop solar near Shahganj Road.',
+          form_started_at: Date.now() - 10_000,
+        },
+        '203.0.113.24'
+      ),
+    } as never);
+    expect(res.status).toBe(503);
+    const data = await res.json();
+    expect(data.saved).toBe(false);
+    expect(data.code).toBe('DB_NOT_CONFIGURED');
+  });
+});
+
+describe('Admin APIs reject unauthenticated requests (defense-in-depth)', () => {
+  const unauthLocals = { admin: null };
+  const fakeReq = new Request('http://localhost/api/admin/enquiries');
+
+  it('returns 401 on every admin endpoint when locals.admin is null', async () => {
+    const calls = [
+      adminEnqGet({ locals: unauthLocals, request: fakeReq, url: new URL(fakeReq.url) } as never),
+      adminEnqPatch({ locals: unauthLocals, request: fakeReq } as never),
+      adminEnqDelete({ locals: unauthLocals, request: fakeReq, url: new URL(fakeReq.url) } as never),
+      adminExportGet({ locals: unauthLocals, request: fakeReq, url: new URL(fakeReq.url) } as never),
+      adminSvcPost({ locals: unauthLocals, request: fakeReq } as never),
+      adminPrjDelete({ locals: unauthLocals, request: fakeReq, url: new URL(fakeReq.url) } as never),
+      adminSettingsPatch({ locals: unauthLocals, request: fakeReq } as never),
+      adminMediaPost({ locals: unauthLocals, request: fakeReq } as never),
+      updatePwPost({ locals: unauthLocals, request: fakeReq } as never),
+    ];
+
+    const responses = await Promise.all(calls);
+    for (const res of responses) {
+      expect(res.status).toBe(401);
+    }
+  });
+});

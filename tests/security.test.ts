@@ -1,0 +1,79 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_FAQS, DEFAULT_SETTINGS } from '../src/lib/defaults';
+import { buildFaqJsonLd, buildLocalBusinessJsonLd, safeJsonLd } from '../src/lib/seo';
+
+const ROOT = path.resolve(__dirname, '..');
+
+describe('SEO & factual integrity', () => {
+  it('builds LocalBusiness JSON-LD with verified facts and NO fake ratings', () => {
+    const schema = buildLocalBusinessJsonLd(DEFAULT_SETTINGS.business, DEFAULT_SETTINGS.social);
+    expect(schema['@type']).toBe('LocalBusiness');
+    expect(schema.name).toBe('Meera Enterprises (Solar)');
+    expect(schema.foundingDate).toBe('2025-06-24');
+    expect(schema.telephone).toBe('+917800559676');
+    expect(schema.email).toBe('meeraenterprises62jnp@gmail.com');
+    expect(schema).not.toHaveProperty('aggregateRating');
+    expect(schema).not.toHaveProperty('review');
+  });
+
+  it('escapes < characters in serialized JSON-LD to prevent script breakout', () => {
+    const serialized = safeJsonLd({ title: '</script><script>alert(1)</script>' });
+    expect(serialized).not.toContain('</script>');
+    expect(serialized).toContain('\\u003c/script>');
+  });
+
+  it('builds FAQPage JSON-LD matching default factual FAQs', () => {
+    const schema = buildFaqJsonLd(DEFAULT_FAQS);
+    expect(schema['@type']).toBe('FAQPage');
+    expect(Array.isArray(schema.mainEntity)).toBe(true);
+    expect((schema.mainEntity as unknown[]).length).toBe(DEFAULT_FAQS.length);
+  });
+});
+
+describe('Security & RLS schema static checks', () => {
+  it('enables RLS on every table and prohibits anon access to enquiries', () => {
+    const sql = fs.readFileSync(
+      path.join(ROOT, 'supabase/migrations/0001_initial_schema.sql'),
+      'utf8'
+    );
+    const tables = [
+      'admin_users',
+      'enquiries',
+      'services',
+      'projects',
+      'media',
+      'faqs',
+      'site_settings',
+    ];
+    for (const table of tables) {
+      expect(sql).toContain(`alter table public.${table} enable row level security;`);
+    }
+    expect(sql).not.toMatch(/on public\.enquiries[\s\S]{0,120}to anon/i);
+    expect(sql).toContain('security definer');
+    expect(sql).toContain("set search_path = ''");
+  });
+
+  it('never leaks SUPABASE_SERVICE_ROLE_KEY inside public components or client scripts', () => {
+    const clientDirs = [
+      path.join(ROOT, 'src/components'),
+      path.join(ROOT, 'src/scripts'),
+      path.join(ROOT, 'src/layouts'),
+    ];
+    for (const dir of clientDirs) {
+      for (const file of fs.readdirSync(dir)) {
+        const content = fs.readFileSync(path.join(dir, file), 'utf8');
+        expect(content).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
+      }
+    }
+  });
+
+  it('contains zero unsafe innerHTML calls in admin pages', () => {
+    const adminDir = path.join(ROOT, 'src/pages/admin');
+    for (const file of fs.readdirSync(adminDir)) {
+      const content = fs.readFileSync(path.join(adminDir, file), 'utf8');
+      expect(content).not.toMatch(/\.innerHTML\s*=/);
+    }
+  });
+});
