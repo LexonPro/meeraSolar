@@ -144,10 +144,10 @@ export function initSolarIntro(): void {
         .add(() => {
           fanTween = gsap.to(fans, {
             rotation: 360,
-            duration: 1.4,
+            duration: 1.8,
             ease: 'none',
             repeat: -1,
-            transformOrigin: 'center center',
+            svgOrigin: '0 0',
           });
         }, 4.1)
 

@@ -81,18 +81,20 @@ const { ctaHref = '#enquiry' } = Astro.props;
       <circle cx="1360" cy="92" r="1.1" opacity="0.45" />
     </g>
 
-    <!-- Rising Sun (moves along curved transform path) -->
-    <g data-anim="sun" transform="translate(1150, 210)">
-      <circle cx="0" cy="0" r="112" fill="#F2A93B" opacity="0.14" />
-      <circle cx="0" cy="0" r="76" fill="#F2A93B" opacity="0.26" />
-      <circle cx="0" cy="0" r="46" fill="#F2A93B" />
-      <circle cx="0" cy="0" r="36" fill="#F8D286" />
+    <!-- Rising Sun (outer group holds fixed sky anchor; inner group animated by GSAP) -->
+    <g transform="translate(1165, 195)">
+      <g data-anim="sun">
+        <circle cx="0" cy="0" r="112" fill="#F2A93B" opacity="0.14" />
+        <circle cx="0" cy="0" r="76" fill="#F2A93B" opacity="0.26" />
+        <circle cx="0" cy="0" r="46" fill="#F2A93B" />
+        <circle cx="0" cy="0" r="36" fill="#F8D286" />
+      </g>
     </g>
 
     <!-- Soft sunlight shaft toward solar panels -->
     <polygon
       data-anim="sun-beams"
-      points="1150,210 1074,264 736,304 1086,184"
+      points="1138,225 1108,324 736,304 1126,166"
       fill="url(#si-sun-ray-d)"
     />
 
@@ -162,18 +164,21 @@ const { ctaHref = '#enquiry' } = Astro.props;
         fill="#F6C86F"
         opacity="0.92"
       />
-      <!-- Ceiling fan clipped inside window -->
+      <!-- Ceiling fan clipped inside window (outer group anchors center under rod) -->
       <g clip-path="url(#si-fan-win-clip-d)">
-        <line x1="835" y1="420" x2="835" y2="444" stroke="#10243A" stroke-width="3" />
-        <g data-anim="ceiling-fan" transform="translate(835, 446)">
-          <circle cx="0" cy="0" r="6" fill="#10243A" />
-          <path d="M-4,-3 L-44,-7 L-46,2 L-4,4 Z" fill="#16304B" />
-          <path d="M4,-3 L44,-7 L46,2 L4,4 Z" fill="#16304B" />
-          <path d="M-3,4 L-2,14 L2,14 L3,4 Z" fill="#16304B" />
+        <line x1="835" y1="420" x2="835" y2="446" stroke="#10243A" stroke-width="3" />
+        <g transform="translate(835, 452)">
+          <g data-anim="ceiling-fan">
+            <rect x="2" y="-3.5" width="32" height="7" rx="3" fill="#16304B" />
+            <rect x="2" y="-3.5" width="32" height="7" rx="3" fill="#16304B" transform="rotate(120)" />
+            <rect x="2" y="-3.5" width="32" height="7" rx="3" fill="#16304B" transform="rotate(240)" />
+            <circle cx="0" cy="0" r="6" fill="#10243A" />
+            <circle cx="0" cy="0" r="2.2" fill="#F2A93B" />
+          </g>
         </g>
         <!-- Simple pendant hint -->
-        <line x1="792" y1="420" x2="792" y2="440" stroke="#10243A" stroke-width="1.5" opacity="0.6" />
-        <circle cx="792" cy="443" r="4" fill="#FFF7DF" opacity="0.85" />
+        <line x1="788" y1="420" x2="788" y2="440" stroke="#10243A" stroke-width="1.5" opacity="0.6" />
+        <circle cx="788" cy="443" r="4" fill="#FFF7DF" opacity="0.85" />
       </g>
       <!-- Window mullions -->
       <rect x="752" y="420" width="166" height="92" rx="3" fill="none" stroke="#1B3249" stroke-width="4" />
@@ -339,11 +344,11 @@ const { ctaHref = '#enquiry' } = Astro.props;
     </g>
   </svg>
 
-  <!-- MOBILE PORTRAIT CUSTOM SVG (430x780) -->
+  <!-- MOBILE & TABLET PORTRAIT CUSTOM SVG (430x780) -->
   <svg
     class="solar-intro__svg solar-intro__svg--mobile"
     viewBox="0 0 430 780"
-    preserveAspectRatio="xMidYMax slice"
+    preserveAspectRatio="xMidYMax meet"
     role="img"
     aria-label="Illustration of a modern Indian flat-roof house with rooftop solar panels, inverter, and electricity meter"
   >
@@ -368,12 +373,14 @@ const { ctaHref = '#enquiry' } = Astro.props;
       <circle cx="364" cy="96" r="1.6" opacity="0.65" />
     </g>
 
-    <!-- Rising sun (mobile arc) -->
-    <g data-anim="sun" transform="translate(338, 308)">
-      <circle cx="0" cy="0" r="76" fill="#F2A93B" opacity="0.16" />
-      <circle cx="0" cy="0" r="50" fill="#F2A93B" opacity="0.28" />
-      <circle cx="0" cy="0" r="32" fill="#F2A93B" />
-      <circle cx="0" cy="0" r="24" fill="#F8D286" />
+    <!-- Rising sun (outer group keeps fixed sky anchor; inner group animated) -->
+    <g transform="translate(338, 308)">
+      <g data-anim="sun">
+        <circle cx="0" cy="0" r="76" fill="#F2A93B" opacity="0.16" />
+        <circle cx="0" cy="0" r="50" fill="#F2A93B" opacity="0.28" />
+        <circle cx="0" cy="0" r="32" fill="#F2A93B" />
+        <circle cx="0" cy="0" r="24" fill="#F8D286" />
+      </g>
     </g>
 
     <!-- Ground -->
@@ -394,11 +401,15 @@ const { ctaHref = '#enquiry' } = Astro.props;
     <rect x="88" y="492" width="128" height="66" rx="3" fill="#13293E" />
     <rect data-anim="win-glow" x="88" y="492" width="128" height="66" rx="3" fill="#F6C86F" opacity="0.92" />
     <g clip-path="url(#si-fan-win-clip-m)">
-      <line x1="152" y1="492" x2="152" y2="510" stroke="#10243A" stroke-width="2.5" />
-      <g data-anim="ceiling-fan" transform="translate(152, 512)">
-        <circle cx="0" cy="0" r="4.5" fill="#10243A" />
-        <path d="M-3,-2 L-34,-5 L-35,1.5 L-3,3 Z" fill="#16304B" />
-        <path d="M3,-2 L34,-5 L35,1.5 L3,3 Z" fill="#16304B" />
+      <line x1="152" y1="492" x2="152" y2="514" stroke="#10243A" stroke-width="2.5" />
+      <g transform="translate(152, 518)">
+        <g data-anim="ceiling-fan">
+          <rect x="2" y="-2.5" width="24" height="5" rx="2" fill="#16304B" />
+          <rect x="2" y="-2.5" width="24" height="5" rx="2" fill="#16304B" transform="rotate(120)" />
+          <rect x="2" y="-2.5" width="24" height="5" rx="2" fill="#16304B" transform="rotate(240)" />
+          <circle cx="0" cy="0" r="4.5" fill="#10243A" />
+          <circle cx="0" cy="0" r="1.8" fill="#F2A93B" />
+        </g>
       </g>
     </g>
     <rect x="88" y="492" width="128" height="66" rx="3" fill="none" stroke="#1B3249" stroke-width="3" />
@@ -619,7 +630,7 @@ const { ctaHref = '#enquiry' } = Astro.props;
     display: block;
   }
 
-  @media (min-width: 768px) {
+  @media (min-width: 1024px) {
     .solar-intro__svg--desktop {
       display: block;
     }
@@ -639,14 +650,45 @@ const { ctaHref = '#enquiry' } = Astro.props;
     align-items: flex-start;
     gap: 1.25rem;
     padding-top: 1.25rem;
-    padding-bottom: 18rem;
+    padding-bottom: 22rem;
   }
 
-  @media (min-width: 768px) {
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .solar-intro {
+      min-height: 820px;
+    }
+
+    .solar-intro__overlay {
+      padding-top: 1.75rem;
+      padding-bottom: 27rem;
+      align-items: center;
+      text-align: center;
+    }
+
+    .solar-intro__cta-block {
+      max-width: 36rem;
+    }
+
+    .solar-intro__sub {
+      margin-inline: auto;
+    }
+
+    .solar-intro__actions {
+      justify-content: center;
+    }
+
+    .solar-intro__bill-card {
+      text-align: left;
+    }
+  }
+
+  @media (min-width: 1024px) {
     .solar-intro__overlay {
       justify-content: center;
-      padding-top: 2rem;
-      padding-bottom: 5rem;
+      align-items: flex-start;
+      text-align: left;
+      padding-top: 1rem;
+      padding-bottom: 4.5rem;
       max-width: var(--container-max);
     }
   }
