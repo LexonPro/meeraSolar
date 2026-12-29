@@ -1,215 +1,257 @@
 import { gsap } from 'gsap';
 
-const SESSION_KEY = 'meera_solar_intro_played';
+const SESSION_KEY = 'meera_solar_splash_seen';
 
 function formatINR(value: number): string {
   return `₹${Math.round(value).toLocaleString('en-IN')}`;
 }
 
-export function initSolarIntro(): void {
-  const root = document.querySelector<HTMLElement>('[data-solar-intro]');
-  if (!root) return;
-
-  const skipBtn = root.querySelector<HTMLButtonElement>('[data-anim="skip"]');
-  const replayBtn = root.querySelector<HTMLButtonElement>('[data-anim="replay"]');
-  const billAmountEl = root.querySelector<HTMLElement>('[data-anim="bill-amount"]');
-  const billBarEl = root.querySelector<HTMLElement>('[data-anim="bill-bar"]');
+export function initSolarSplash(): void {
+  const splash = document.querySelector<HTMLElement>('[data-solar-splash]');
+  const skipBtn = document.querySelector<HTMLButtonElement>('[data-splash="skip"]');
+  const replayBtn = document.querySelector<HTMLButtonElement>('[data-splash="replay"]');
+  if (!splash) return;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let alreadyPlayed = false;
-  try {
-    alreadyPlayed = window.sessionStorage.getItem(SESSION_KEY) === '1';
-  } catch {
-    alreadyPlayed = false;
-  }
-
-  const showCompletedControls = () => {
-    if (skipBtn) skipBtn.hidden = true;
-    if (replayBtn) replayBtn.hidden = false;
-  };
-
-  const showPlayingControls = () => {
-    if (skipBtn) skipBtn.hidden = false;
-    if (replayBtn) replayBtn.hidden = true;
-  };
-
-  // Static final frame fallback for reduced-motion or repeat visits within same session
   if (reducedMotion) {
-    if (billAmountEl) billAmountEl.textContent = formatINR(300);
-    if (billBarEl) billBarEl.style.transform = 'scaleX(0.094)';
-    if (skipBtn) skipBtn.hidden = true;
+    splash.hidden = true;
     if (replayBtn) replayBtn.hidden = true;
     return;
+  }
+
+  let alreadySeen = false;
+  try {
+    alreadySeen = window.sessionStorage.getItem(SESSION_KEY) === '1';
+  } catch {
+    alreadySeen = false;
   }
 
   let ctx: gsap.Context | null = null;
   let master: gsap.core.Timeline | null = null;
   let fanTween: gsap.core.Tween | null = null;
-  const billCounter = { value: 3200 };
+  let isDismissing = false;
 
-  const applyFinalStaticFrame = () => {
-    if (billAmountEl) billAmountEl.textContent = formatINR(300);
-    if (billBarEl) billBarEl.style.transform = 'scaleX(0.094)';
+  const markSeen = () => {
     try {
       window.sessionStorage.setItem(SESSION_KEY, '1');
     } catch {
-      // ignore storage errors in private browsing
+      // ignore private browsing errors
     }
-    showCompletedControls();
   };
 
-  const buildAndPlay = (jumpToEnd: boolean) => {
+  const dismissSplash = (instant = false) => {
+    if (isDismissing) return;
+    isDismissing = true;
+    markSeen();
+    master?.kill();
+    master = null;
+    fanTween?.kill();
+    fanTween = null;
+    gsap.killTweensOf(splash);
+
+    if (instant) {
+      ctx?.revert();
+      ctx = null;
+      splash.hidden = true;
+      splash.style.opacity = '1';
+      isDismissing = false;
+      return;
+    }
+
+    gsap.to(splash, {
+      opacity: 0,
+      duration: 0.55,
+      ease: 'power2.inOut',
+      onComplete: () => {
+        ctx?.revert();
+        ctx = null;
+        splash.hidden = true;
+        splash.style.opacity = '1';
+        isDismissing = false;
+      },
+    });
+  };
+
+  const playSplash = () => {
+    gsap.killTweensOf(splash);
+    master?.kill();
+    master = null;
     if (ctx) {
       ctx.revert();
       ctx = null;
     }
+    fanTween?.kill();
+    fanTween = null;
+    isDismissing = false;
+
+    splash.style.opacity = '1';
+    splash.hidden = false;
 
     ctx = gsap.context(() => {
-      const skyDay = root.querySelectorAll('[data-anim="sky-day"]');
-      const stars = root.querySelectorAll('[data-anim="stars"]');
-      const suns = root.querySelectorAll('[data-anim="sun"]');
-      const sunBeams = root.querySelectorAll('[data-anim="sun-beams"]');
-      const houseShadows = root.querySelectorAll('[data-anim="house-shadow"]');
-      const panelSheens = root.querySelectorAll('[data-anim="panel-sheen"]');
-      const panelGlows = root.querySelectorAll('[data-anim="panel-glow"]');
-      const energyLines = root.querySelectorAll('[data-anim="energy-line"]');
-      const winGlows = root.querySelectorAll('[data-anim="win-glow"]');
-      const inverterLeds = root.querySelectorAll('[data-anim="inverter-led"]');
-      const fans = root.querySelectorAll('[data-anim="ceiling-fan"]');
-      const billCard = root.querySelectorAll('[data-anim="bill-card"]');
-      const ctaBlock = root.querySelectorAll('[data-anim="cta"]');
+      const s1 = splash.querySelector<HTMLElement>('[data-splash-scene="1"]');
+      const s2 = splash.querySelector<HTMLElement>('[data-splash-scene="2"]');
+      const s3 = splash.querySelector<HTMLElement>('[data-splash-scene="3"]');
+      const s4 = splash.querySelector<HTMLElement>('[data-splash-scene="4"]');
 
-      billCounter.value = 3200;
+      const img1 = splash.querySelector<HTMLElement>('[data-splash="img-1"]');
+      const img2 = splash.querySelector<HTMLElement>('[data-splash="img-2"]');
+      const img3 = splash.querySelector<HTMLElement>('[data-splash="img-3"]');
+      const img4 = splash.querySelector<HTMLElement>('[data-splash="img-4"]');
 
-      // Initial pre-dawn state (transforms & opacity only)
-      gsap.set(skyDay, { opacity: 0 });
-      gsap.set(stars, { opacity: 0.9 });
-      gsap.set(suns, { y: 190, x: -75, opacity: 0.15, scale: 0.85, transformOrigin: 'center center' });
-      gsap.set(sunBeams, { opacity: 0 });
-      gsap.set(houseShadows, { x: 40, opacity: 0.18 });
-      gsap.set(panelSheens, { x: -40, opacity: 0 });
-      gsap.set(panelGlows, { opacity: 0 });
-      gsap.set(energyLines, { opacity: 0, strokeDashoffset: 0 });
-      gsap.set(winGlows, { opacity: 0 });
-      gsap.set(inverterLeds, { opacity: 0.25 });
-      gsap.set(billCard, { opacity: 0, y: 18 });
-      gsap.set(ctaBlock, { opacity: 0, y: 16 });
-      if (billBarEl) gsap.set(billBarEl, { scaleX: 1, transformOrigin: 'left center' });
-      if (billAmountEl) billAmountEl.textContent = formatINR(3200);
+      const sunriseGlow = splash.querySelector<HTMLElement>('[data-splash="sunrise-glow"]');
+      const panelSheen = splash.querySelector<HTMLElement>('[data-splash="panel-sheen"]');
+      const invLeds = splash.querySelectorAll<SVGElement>('[data-splash="inv-led"]');
+      const conduitPulses = splash.querySelectorAll<SVGElement>('[data-splash="conduit-pulse"]');
+      const meter = splash.querySelector<HTMLElement>('[data-splash="meter"]');
+      const meterVal = splash.querySelector<HTMLElement>('[data-splash="meter-value"]');
+      const meterBar = splash.querySelector<HTMLElement>('[data-splash="meter-bar"]');
+      const homeDims = splash.querySelectorAll<SVGElement>('[data-splash="home-dim"]');
+      const winLights = splash.querySelectorAll<SVGElement>('[data-splash="win-lights"]');
+      const fanWraps = splash.querySelectorAll<SVGElement>('[data-splash="fan-wrap"]');
+      const fanBlades = splash.querySelectorAll<SVGElement>('[data-splash="fan-blades"]');
+      const progress = splash.querySelector<HTMLElement>('[data-splash="progress"]');
+
+      if (!s1 || !s2 || !s3 || !s4) {
+        dismissSplash(true);
+        return;
+      }
+
+      const counter = { val: 3200 };
+
+      // Initial clean pre-dawn state
+      gsap.set(s1, { opacity: 1 });
+      gsap.set(s2, { opacity: 0 });
+      gsap.set(s3, { opacity: 0 });
+      gsap.set(s4, { opacity: 0 });
+      if (img1) gsap.set(img1, { scale: 1.09, yPercent: 1.2 });
+      if (img2) gsap.set(img2, { scale: 1.13, xPercent: -1.8 });
+      if (img3) gsap.set(img3, { scale: 1.06 });
+      if (img4) gsap.set(img4, { scale: 1.08 });
+      if (sunriseGlow) gsap.set(sunriseGlow, { opacity: 0 });
+      if (panelSheen) gsap.set(panelSheen, { xPercent: -35, opacity: 0 });
+      gsap.set(invLeds, { opacity: 0 });
+      gsap.set(conduitPulses, { opacity: 0, strokeDashoffset: 0 });
+      if (meter) gsap.set(meter, { opacity: 0, y: 16 });
+      if (meterVal) meterVal.textContent = formatINR(3200);
+      if (meterBar) gsap.set(meterBar, { scaleX: 1 });
+      gsap.set(homeDims, { opacity: 0.42 });
+      gsap.set(winLights, { opacity: 0 });
+      gsap.set(fanWraps, { opacity: 0 });
+      if (progress) gsap.set(progress, { scaleX: 0 });
 
       master = gsap.timeline({
         defaults: { ease: 'power2.out' },
-        onComplete: () => {
-          try {
-            window.sessionStorage.setItem(SESSION_KEY, '1');
-          } catch {
-            // ignore
-          }
-          showCompletedControls();
-        },
+        onComplete: () => dismissSplash(false),
       });
 
-      // Scene 1: Pre-dawn hold (0.0s -> 0.7s)
-      // Scene 2: Sunrise arc & sky warming (0.7s -> 2.5s)
+      // Continuous hairline progress (9.0s total before smooth fade into page)
+      if (progress) {
+        master.to(progress, { scaleX: 1, duration: 9.0, ease: 'none' }, 0);
+      }
+
+      // ---- 1. Pre-dawn house & sunrise glow (0.0s -> 2.3s) ----
+      if (img1) master.to(img1, { scale: 1.0, yPercent: 0, duration: 2.5, ease: 'power1.out' }, 0);
+      if (sunriseGlow) {
+        master.to(sunriseGlow, { opacity: 1, duration: 1.85, ease: 'power1.inOut' }, 0.35);
+      }
+
+      // ---- 2. Rooftop solar panels generate power (1.9s -> 4.1s) ----
+      master.to(s2, { opacity: 1, duration: 0.65, ease: 'power2.inOut' }, 1.9);
+      if (img2) {
+        master.to(img2, { scale: 1.01, xPercent: 1.2, duration: 2.4, ease: 'power1.out' }, 1.9);
+      }
+      if (panelSheen) {
+        master
+          .fromTo(
+            panelSheen,
+            { xPercent: -35, opacity: 0 },
+            { xPercent: 320, opacity: 0.9, duration: 1.55, ease: 'power2.inOut' },
+            2.25
+          )
+          .to(panelSheen, { opacity: 0, duration: 0.25 }, 3.6);
+      }
+
+      // ---- 3. Inverter pulses & meter electricity bill reduces ₹3,200 -> ₹300 (3.7s -> 6.3s) ----
+      master.to(s3, { opacity: 1, duration: 0.65, ease: 'power2.inOut' }, 3.7);
+      if (img3) master.to(img3, { scale: 1.0, duration: 2.5, ease: 'power1.out' }, 3.7);
       master
-        .to(stars, { opacity: 0, duration: 1.4 }, 0.7)
-        .to(skyDay, { opacity: 1, duration: 2.0, ease: 'power1.inOut' }, 0.7)
+        .to(invLeds, { opacity: 0.95, duration: 0.35 }, 4.05)
+        .to(conduitPulses, { opacity: 0.9, duration: 0.35 }, 4.1)
         .to(
-          suns,
-          { x: 0, y: 0, opacity: 1, scale: 1, duration: 2.0, ease: 'power2.out' },
-          0.7
-        )
-        .to(houseShadows, { x: 0, opacity: 0.42, duration: 1.8 }, 0.9)
+          conduitPulses,
+          { strokeDashoffset: -180, duration: 2.1, ease: 'none' },
+          4.1
+        );
+      if (meter) {
+        master.to(meter, { opacity: 1, y: 0, duration: 0.45 }, 4.05);
+      }
+      master.to(
+        counter,
+        {
+          val: 300,
+          duration: 1.65,
+          ease: 'power2.inOut',
+          onUpdate: () => {
+            if (meterVal) meterVal.textContent = formatINR(counter.val);
+          },
+        },
+        4.35
+      );
+      if (meterBar) {
+        master.to(meterBar, { scaleX: 0.094, duration: 1.65, ease: 'power2.inOut' }, 4.35);
+      }
 
-        // Scene 3: Solar activation & reflection sweep across panels (2.4s -> 3.8s)
-        .to(sunBeams, { opacity: 1, duration: 0.9 }, 2.3)
-        .to(panelGlows, { opacity: 0.95, duration: 0.7 }, 2.5)
-        .fromTo(
-          panelSheens,
-          { x: -30, opacity: 0 },
-          { x: 430, opacity: 0.34, duration: 1.25, ease: 'power2.inOut' },
-          2.55
-        )
-        .to(panelSheens, { opacity: 0, duration: 0.35 }, 3.55)
-
-        // Scene 4: Energy lines travel, windows light up, ceiling fan starts (3.6s -> 5.3s)
-        .to(energyLines, { opacity: 1, duration: 0.4 }, 3.6)
-        .to(
-          energyLines,
-          { strokeDashoffset: -120, duration: 2.2, ease: 'none', repeat: 1 },
-          3.6
-        )
-        .to(inverterLeds, { opacity: 1, duration: 0.3 }, 3.85)
-        .to(winGlows, { opacity: 0.92, duration: 0.75, stagger: 0.12 }, 4.0)
+      // ---- 4. Real house lights brighten & ceiling fan spins inside window (5.9s -> 9.0s) ----
+      master.to(s4, { opacity: 1, duration: 0.75, ease: 'power2.inOut' }, 5.9);
+      if (img4) master.to(img4, { scale: 1.0, duration: 3.1, ease: 'power2.out' }, 5.9);
+      master
+        .to(homeDims, { opacity: 0, duration: 1.4, ease: 'power1.inOut' }, 6.15)
+        .to(winLights, { opacity: 0.92, duration: 0.9, ease: 'power2.out' }, 6.45)
+        .to(fanWraps, { opacity: 1, duration: 0.55 }, 6.55)
         .add(() => {
-          fanTween = gsap.to(fans, {
+          fanTween = gsap.to(fanBlades, {
             rotation: 360,
-            duration: 1.8,
+            duration: 0.95,
             ease: 'none',
             repeat: -1,
             svgOrigin: '0 0',
           });
-        }, 4.1)
-
-        // Scene 5: Electricity bill illustration card ₹3,200 -> ₹300 (5.1s -> 6.8s)
-        .to(billCard, { opacity: 1, y: 0, duration: 0.55 }, 5.0)
-        .to(
-          billCounter,
-          {
-            value: 300,
-            duration: 1.45,
-            ease: 'power2.inOut',
-            onUpdate: () => {
-              if (billAmountEl) billAmountEl.textContent = formatINR(billCounter.value);
-            },
-          },
-          5.3
-        )
-        .to(
-          billBarEl,
-          { scaleX: 0.094, duration: 1.45, ease: 'power2.inOut' },
-          5.3
-        )
-
-        // Scene 6: Main CTA reveal (~6.5s -> 7.9s)
-        .to(ctaBlock, { opacity: 1, y: 0, duration: 0.75 }, 6.3);
-
-      if (jumpToEnd) {
-        master.progress(1, false);
-        showCompletedControls();
-      } else {
-        showPlayingControls();
-      }
-    }, root);
+        }, 6.55);
+    }, splash);
   };
 
-  try {
-    buildAndPlay(alreadyPlayed);
-  } catch {
-    applyFinalStaticFrame();
+  // Play automatically once per session
+  if (!alreadySeen) {
+    try {
+      playSplash();
+    } catch {
+      dismissSplash(true);
+    }
   }
 
-  const onSkip = () => {
-    if (master) {
-      master.progress(1, false);
-    }
-    applyFinalStaticFrame();
-  };
-
+  const onSkip = () => dismissSplash(false);
   const onReplay = () => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
     try {
-      buildAndPlay(false);
+      playSplash();
     } catch {
-      applyFinalStaticFrame();
+      dismissSplash(true);
+    }
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && !splash.hidden) {
+      dismissSplash(false);
     }
   };
 
   skipBtn?.addEventListener('click', onSkip);
   replayBtn?.addEventListener('click', onReplay);
+  document.addEventListener('keydown', onKeyDown);
 
   const cleanup = () => {
     skipBtn?.removeEventListener('click', onSkip);
     replayBtn?.removeEventListener('click', onReplay);
+    document.removeEventListener('keydown', onKeyDown);
     fanTween?.kill();
     ctx?.revert();
   };
