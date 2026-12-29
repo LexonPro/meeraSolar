@@ -1,0 +1,796 @@
+---
+interface Props {
+  ctaHref?: string;
+}
+
+const { ctaHref = '#enquiry' } = Astro.props;
+---
+
+<section
+  id="solar-intro"
+  class="solar-intro"
+  aria-label="Animated solar rooftop introduction"
+  data-solar-intro
+>
+  <!-- Sky backdrop layers crossfaded via opacity only (GPU-composited, zero SVG blur filters) -->
+  <div class="solar-intro__sky solar-intro__sky--dawn" aria-hidden="true"></div>
+  <div class="solar-intro__sky solar-intro__sky--day" aria-hidden="true" data-anim="sky-day"></div>
+
+  <!-- Top control bar inside the stage -->
+  <div class="solar-intro__controls container">
+    <span class="solar-intro__eyebrow">Meera Enterprises (Solar) · Jaunpur</span>
+    <div class="solar-intro__btn-group">
+      <button
+        type="button"
+        class="solar-intro__ctrl-btn"
+        data-anim="replay"
+        hidden
+      >
+        Replay
+      </button>
+      <button
+        type="button"
+        class="solar-intro__ctrl-btn solar-intro__ctrl-btn--skip"
+        data-anim="skip"
+        aria-label="Skip solar introduction animation"
+      >
+        Skip intro
+      </button>
+    </div>
+  </div>
+
+  <!-- DESKTOP LANDSCAPE CUSTOM SVG (1440x810) -->
+  <svg
+    class="solar-intro__svg solar-intro__svg--desktop"
+    viewBox="0 0 1440 810"
+    preserveAspectRatio="xMidYMax slice"
+    role="img"
+    aria-label="Illustration of a modern Indian flat-roof house with tilted rooftop solar panels, inverter, electricity meter, illuminated windows, and rotating ceiling fan"
+  >
+    <defs>
+      <linearGradient id="si-panel-grad-d" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1E4062" />
+        <stop offset="55%" stop-color="#10243A" />
+        <stop offset="100%" stop-color="#0B1929" />
+      </linearGradient>
+      <linearGradient id="si-sun-ray-d" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#F2A93B" stop-opacity="0.34" />
+        <stop offset="100%" stop-color="#F2A93B" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="si-ground-d" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1C3042" />
+        <stop offset="100%" stop-color="#0F1F2E" />
+      </linearGradient>
+      <clipPath id="si-panel-clip-d">
+        <polygon points="736,304 1068,266 1114,326 766,358" />
+      </clipPath>
+      <clipPath id="si-fan-win-clip-d">
+        <rect x="752" y="420" width="166" height="92" rx="3" />
+      </clipPath>
+    </defs>
+
+    <!-- Distant low stars (fade out as sunrise happens) -->
+    <g data-anim="stars" fill="#F8F7F2">
+      <circle cx="150" cy="120" r="1.6" opacity="0.7" />
+      <circle cx="290" cy="86" r="1.2" opacity="0.55" />
+      <circle cx="430" cy="150" r="1.5" opacity="0.6" />
+      <circle cx="640" cy="94" r="1.8" opacity="0.65" />
+      <circle cx="880" cy="112" r="1.2" opacity="0.5" />
+      <circle cx="1090" cy="78" r="1.7" opacity="0.7" />
+      <circle cx="1270" cy="138" r="1.4" opacity="0.6" />
+      <circle cx="1360" cy="92" r="1.1" opacity="0.45" />
+    </g>
+
+    <!-- Rising Sun (moves along curved transform path) -->
+    <g data-anim="sun" transform="translate(1150, 210)">
+      <circle cx="0" cy="0" r="112" fill="#F2A93B" opacity="0.14" />
+      <circle cx="0" cy="0" r="76" fill="#F2A93B" opacity="0.26" />
+      <circle cx="0" cy="0" r="46" fill="#F2A93B" />
+      <circle cx="0" cy="0" r="36" fill="#F8D286" />
+    </g>
+
+    <!-- Soft sunlight shaft toward solar panels -->
+    <polygon
+      data-anim="sun-beams"
+      points="1150,210 1074,264 736,304 1086,184"
+      fill="url(#si-sun-ray-d)"
+    />
+
+    <!-- Horizon silhouette ridge -->
+    <path
+      d="M0 648 Q260 618 510 646 T1040 634 T1440 650 L1440 810 L0 810 Z"
+      fill="#16293B"
+      opacity="0.72"
+    />
+
+    <!-- Foreground ground -->
+    <rect x="0" y="668" width="1440" height="142" fill="url(#si-ground-d)" />
+    <rect x="0" y="668" width="1440" height="3" fill="#2B5B6C" opacity="0.45" />
+
+    <!-- Shifting ground shadow cast by house -->
+    <polygon
+      data-anim="house-shadow"
+      points="668,668 1228,668 1170,718 564,718"
+      fill="#07111C"
+      opacity="0.42"
+    />
+
+    <!-- Courtyard neem tree silhouette (right side) -->
+    <g opacity="0.88">
+      <rect x="1282" y="546" width="16" height="122" rx="4" fill="#172A3A" />
+      <ellipse cx="1290" cy="516" rx="58" ry="44" fill="#1C3A47" />
+      <ellipse cx="1256" cy="532" rx="38" ry="30" fill="#234857" />
+      <ellipse cx="1322" cy="534" rx="34" ry="26" fill="#18323D" />
+    </g>
+
+    <!-- ================= MODERN INDIAN FLAT-ROOF HOUSE ================= -->
+    <g id="indian-house-desktop">
+      <!-- Rear upper parapet / staircase mumty -->
+      <rect x="1038" y="318" width="142" height="58" fill="#D9D4C5" />
+      <rect x="1032" y="312" width="154" height="10" rx="2" fill="#EAE6D9" />
+      <rect x="1084" y="336" width="44" height="40" fill="#1A3248" />
+
+      <!-- Main flat-roof building mass -->
+      <rect x="668" y="370" width="548" height="298" fill="#F2EFE6" />
+      <!-- Subtle side architectural shade wall -->
+      <rect x="1116" y="370" width="100" height="298" fill="#E3DEC8" />
+      <!-- Parapet rim & slab overhang -->
+      <rect x="654" y="362" width="576" height="18" rx="2" fill="#FAF8F2" />
+      <rect x="654" y="380" width="576" height="6" fill="#D2CCC0" />
+
+      <!-- First-floor balcony slab -->
+      <rect x="698" y="528" width="388" height="12" rx="2" fill="#DED8C8" />
+      <rect x="698" y="540" width="388" height="5" fill="#C4BEAF" />
+      <!-- Balcony rail posts -->
+      <g stroke="#2B5B6C" stroke-width="2.5" opacity="0.72">
+        <line x1="704" y1="528" x2="704" y2="504" />
+        <line x1="1080" y1="528" x2="1080" y2="504" />
+        <line x1="704" y1="504" x2="1080" y2="504" />
+        <line x1="704" y1="516" x2="1080" y2="516" stroke-width="1.4" opacity="0.5" />
+      </g>
+
+      <!-- Upper window (contains rotating ceiling fan!) -->
+      <rect x="752" y="420" width="166" height="92" rx="3" fill="#13293E" />
+      <!-- Lit interior glow layer -->
+      <rect
+        data-anim="win-glow"
+        x="752"
+        y="420"
+        width="166"
+        height="92"
+        rx="3"
+        fill="#F6C86F"
+        opacity="0.92"
+      />
+      <!-- Ceiling fan clipped inside window -->
+      <g clip-path="url(#si-fan-win-clip-d)">
+        <line x1="835" y1="420" x2="835" y2="444" stroke="#10243A" stroke-width="3" />
+        <g data-anim="ceiling-fan" transform="translate(835, 446)">
+          <circle cx="0" cy="0" r="6" fill="#10243A" />
+          <path d="M-4,-3 L-44,-7 L-46,2 L-4,4 Z" fill="#16304B" />
+          <path d="M4,-3 L44,-7 L46,2 L4,4 Z" fill="#16304B" />
+          <path d="M-3,4 L-2,14 L2,14 L3,4 Z" fill="#16304B" />
+        </g>
+        <!-- Simple pendant hint -->
+        <line x1="792" y1="420" x2="792" y2="440" stroke="#10243A" stroke-width="1.5" opacity="0.6" />
+        <circle cx="792" cy="443" r="4" fill="#FFF7DF" opacity="0.85" />
+      </g>
+      <!-- Window mullions -->
+      <rect x="752" y="420" width="166" height="92" rx="3" fill="none" stroke="#1B3249" stroke-width="4" />
+      <line x1="835" y1="420" x2="835" y2="512" stroke="#1B3249" stroke-width="3" opacity="0.55" />
+
+      <!-- Second upper window -->
+      <rect x="960" y="420" width="98" height="92" rx="3" fill="#13293E" />
+      <rect
+        data-anim="win-glow"
+        x="960"
+        y="420"
+        width="98"
+        height="92"
+        rx="3"
+        fill="#F6C86F"
+        opacity="0.92"
+      />
+      <rect x="960" y="420" width="98" height="92" rx="3" fill="none" stroke="#1B3249" stroke-width="4" />
+      <line x1="1009" y1="420" x2="1009" y2="512" stroke="#1B3249" stroke-width="2.5" opacity="0.55" />
+
+      <!-- Ground-floor wide window -->
+      <rect x="738" y="566" width="136" height="72" rx="3" fill="#13293E" />
+      <rect
+        data-anim="win-glow"
+        x="738"
+        y="566"
+        width="136"
+        height="72"
+        rx="3"
+        fill="#F6C86F"
+        opacity="0.9"
+      />
+      <rect x="738" y="566" width="136" height="72" rx="3" fill="none" stroke="#1B3249" stroke-width="4" />
+      <line x1="806" y1="566" x2="806" y2="638" stroke="#1B3249" stroke-width="2.5" opacity="0.55" />
+
+      <!-- Main wooden entrance door -->
+      <rect x="916" y="562" width="70" height="106" rx="2" fill="#2B4357" />
+      <rect x="923" y="569" width="56" height="92" fill="#1F3446" />
+      <circle cx="969" cy="616" r="3.5" fill="#F2A93B" />
+
+      <!-- Subtle verandah steps -->
+      <rect x="904" y="662" width="94" height="6" fill="#C9C3B4" />
+
+      <!-- Ground-floor side window -->
+      <rect x="1014" y="566" width="60" height="64" rx="3" fill="#13293E" />
+      <rect
+        data-anim="win-glow"
+        x="1014"
+        y="566"
+        width="60"
+        height="64"
+        rx="3"
+        fill="#F6C86F"
+        opacity="0.88"
+      />
+      <rect x="1014" y="566" width="60" height="64" rx="3" fill="none" stroke="#1B3249" stroke-width="3.5" />
+
+      <!-- ================= ROOFTOP TILTED SOLAR PANELS ================= -->
+      <!-- Galvanized mounting struts -->
+      <g stroke="#6C7D8E" stroke-width="5" stroke-linecap="round">
+        <line x1="780" y1="354" x2="780" y2="364" />
+        <line x1="882" y1="342" x2="882" y2="364" />
+        <line x1="990" y1="330" x2="990" y2="364" />
+        <line x1="1066" y1="274" x2="1084" y2="364" />
+      </g>
+      <!-- Array backing frame -->
+      <polygon
+        points="730,308 1072,262 1122,328 762,362"
+        fill="#B6C0C9"
+      />
+      <!-- Dark monocrystalline panel face -->
+      <polygon
+        points="736,304 1068,266 1114,326 766,358"
+        fill="url(#si-panel-grad-d)"
+      />
+      <!-- Cell grid lines -->
+      <g stroke="#8AA9C4" stroke-width="1.3" opacity="0.52">
+        <line x1="794" y1="297" x2="828" y2="352" />
+        <line x1="854" y1="290" x2="888" y2="346" />
+        <line x1="912" y1="283" x2="948" y2="340" />
+        <line x1="968" y1="277" x2="1006" y2="335" />
+        <line x1="1020" y1="271" x2="1060" y2="330" />
+        <line x1="751" y1="331" x2="1091" y2="296" />
+      </g>
+      <!-- Soft sheen sweep clipped strictly to panels (transform translateX only!) -->
+      <g clip-path="url(#si-panel-clip-d)">
+        <polygon
+          data-anim="panel-sheen"
+          points="700,250 780,250 720,390 640,390"
+          fill="#FFFFFF"
+          opacity="0.28"
+        />
+      </g>
+      <!-- Subtle solar active border highlight -->
+      <polygon
+        data-anim="panel-glow"
+        points="736,304 1068,266 1114,326 766,358"
+        fill="none"
+        stroke="#F2A93B"
+        stroke-width="2.5"
+        opacity="0.9"
+      />
+
+      <!-- ================= EXTERIOR INVERTER & ELECTRICITY METER ================= -->
+      <!-- Conduit path (base track) -->
+      <path
+        d="M1078 332 L1146 332 L1146 462 L1160 462 M1160 508 L1160 562 M1136 488 L1086 488 L1086 588 L1074 588"
+        fill="none"
+        stroke="#8B99A6"
+        stroke-width="5"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      />
+      <!-- Animated energy flow line -->
+      <path
+        data-anim="energy-line"
+        d="M1078 332 L1146 332 L1146 462 L1160 462"
+        fill="none"
+        stroke="#F2A93B"
+        stroke-width="4"
+        stroke-dasharray="10 10"
+        stroke-linecap="round"
+      />
+      <path
+        data-anim="energy-line"
+        d="M1160 508 L1160 562"
+        fill="none"
+        stroke="#F2A93B"
+        stroke-width="4"
+        stroke-dasharray="8 8"
+        stroke-linecap="round"
+      />
+      <path
+        data-anim="energy-line"
+        d="M1136 488 L1086 488 L1086 588 L1074 588"
+        fill="none"
+        stroke="#F2A93B"
+        stroke-width="3.5"
+        stroke-dasharray="8 8"
+        stroke-linecap="round"
+      />
+
+      <!-- Solar Inverter Box -->
+      <g transform="translate(1136, 452)">
+        <rect x="0" y="0" width="52" height="68" rx="6" fill="#FFFFFF" stroke="#10243A" stroke-width="2.5" />
+        <rect x="8" y="10" width="36" height="18" rx="2" fill="#10243A" />
+        <circle data-anim="inverter-led" cx="18" cy="40" r="4" fill="#2A9D62" />
+        <circle cx="32" cy="40" r="3" fill="#CBD3DA" />
+        <line x1="10" y1="53" x2="42" y2="53" stroke="#C8C3B5" stroke-width="2" />
+        <line x1="10" y1="59" x2="42" y2="59" stroke="#C8C3B5" stroke-width="2" />
+        <text x="26" y="84" text-anchor="middle" fill="#10243A" font-size="11" font-weight="700" font-family="Manrope Variable, Manrope, sans-serif">INVERTER</text>
+      </g>
+
+      <!-- Bi-directional Electricity Meter -->
+      <g transform="translate(1138, 560)">
+        <rect x="0" y="0" width="48" height="58" rx="5" fill="#EAEEF1" stroke="#2B5B6C" stroke-width="2.5" />
+        <rect x="8" y="10" width="32" height="16" rx="2" fill="#10243A" />
+        <text x="24" y="21" text-anchor="middle" fill="#F2A93B" font-size="8.5" font-weight="700" font-family="monospace">kWh</text>
+        <circle cx="24" cy="39" r="6" fill="#2B5B6C" />
+        <circle cx="24" cy="39" r="2.2" fill="#F8F7F2" />
+        <text x="24" y="74" text-anchor="middle" fill="#10243A" font-size="11" font-weight="700" font-family="Manrope Variable, Manrope, sans-serif">METER</text>
+      </g>
+    </g>
+  </svg>
+
+  <!-- MOBILE PORTRAIT CUSTOM SVG (430x780) -->
+  <svg
+    class="solar-intro__svg solar-intro__svg--mobile"
+    viewBox="0 0 430 780"
+    preserveAspectRatio="xMidYMax slice"
+    role="img"
+    aria-label="Illustration of a modern Indian flat-roof house with rooftop solar panels, inverter, and electricity meter"
+  >
+    <defs>
+      <linearGradient id="si-panel-grad-m" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1E4062" />
+        <stop offset="100%" stop-color="#0B1929" />
+      </linearGradient>
+      <clipPath id="si-panel-clip-m">
+        <polygon points="84,412 316,386 346,432 104,454" />
+      </clipPath>
+      <clipPath id="si-fan-win-clip-m">
+        <rect x="88" y="492" width="128" height="66" rx="3" />
+      </clipPath>
+    </defs>
+
+    <!-- Stars -->
+    <g data-anim="stars" fill="#F8F7F2">
+      <circle cx="52" cy="112" r="1.4" opacity="0.65" />
+      <circle cx="164" cy="84" r="1.2" opacity="0.55" />
+      <circle cx="272" cy="136" r="1.5" opacity="0.6" />
+      <circle cx="364" cy="96" r="1.6" opacity="0.65" />
+    </g>
+
+    <!-- Rising sun (mobile arc) -->
+    <g data-anim="sun" transform="translate(338, 308)">
+      <circle cx="0" cy="0" r="76" fill="#F2A93B" opacity="0.16" />
+      <circle cx="0" cy="0" r="50" fill="#F2A93B" opacity="0.28" />
+      <circle cx="0" cy="0" r="32" fill="#F2A93B" />
+      <circle cx="0" cy="0" r="24" fill="#F8D286" />
+    </g>
+
+    <!-- Ground -->
+    <rect x="0" y="688" width="430" height="92" fill="#132536" />
+    <rect x="0" y="688" width="430" height="3" fill="#2B5B6C" opacity="0.5" />
+    <polygon data-anim="house-shadow" points="48,688 386,688 358,722 22,722" fill="#07111C" opacity="0.4" />
+
+    <!-- House -->
+    <rect x="48" y="462" width="334" height="226" fill="#F2EFE6" />
+    <rect x="314" y="462" width="68" height="226" fill="#E3DEC8" />
+    <rect x="40" y="454" width="350" height="14" rx="2" fill="#FAF8F2" />
+
+    <!-- Balcony slab -->
+    <rect x="64" y="572" width="236" height="9" fill="#DED8C8" />
+    <line x1="66" y1="556" x2="298" y2="556" stroke="#2B5B6C" stroke-width="2" opacity="0.7" />
+
+    <!-- Upper window with rotating ceiling fan -->
+    <rect x="88" y="492" width="128" height="66" rx="3" fill="#13293E" />
+    <rect data-anim="win-glow" x="88" y="492" width="128" height="66" rx="3" fill="#F6C86F" opacity="0.92" />
+    <g clip-path="url(#si-fan-win-clip-m)">
+      <line x1="152" y1="492" x2="152" y2="510" stroke="#10243A" stroke-width="2.5" />
+      <g data-anim="ceiling-fan" transform="translate(152, 512)">
+        <circle cx="0" cy="0" r="4.5" fill="#10243A" />
+        <path d="M-3,-2 L-34,-5 L-35,1.5 L-3,3 Z" fill="#16304B" />
+        <path d="M3,-2 L34,-5 L35,1.5 L3,3 Z" fill="#16304B" />
+      </g>
+    </g>
+    <rect x="88" y="492" width="128" height="66" rx="3" fill="none" stroke="#1B3249" stroke-width="3" />
+
+    <!-- Ground-floor window & door -->
+    <rect x="86" y="602" width="96" height="54" rx="3" fill="#13293E" />
+    <rect data-anim="win-glow" x="86" y="602" width="96" height="54" rx="3" fill="#F6C86F" opacity="0.9" />
+    <rect x="86" y="602" width="96" height="54" rx="3" fill="none" stroke="#1B3249" stroke-width="3" />
+
+    <rect x="218" y="602" width="54" height="86" rx="2" fill="#2B4357" />
+    <circle cx="262" cy="645" r="3" fill="#F2A93B" />
+
+    <!-- Tilted Solar Array -->
+    <line x1="112" y1="448" x2="112" y2="454" stroke="#6C7D8E" stroke-width="4" />
+    <line x1="296" y1="432" x2="296" y2="454" stroke="#6C7D8E" stroke-width="4" />
+    <polygon points="84,412 316,386 346,432 104,454" fill="url(#si-panel-grad-m)" />
+    <g stroke="#8AA9C4" stroke-width="1" opacity="0.5">
+      <line x1="142" y1="406" x2="164" y2="449" />
+      <line x1="202" y1="399" x2="224" y2="443" />
+      <line x1="260" y1="393" x2="284" y2="438" />
+      <line x1="94" y1="433" x2="331" y2="409" />
+    </g>
+    <g clip-path="url(#si-panel-clip-m)">
+      <polygon
+        data-anim="panel-sheen"
+        points="40,370 104,370 60,470 -4,470"
+        fill="#FFFFFF"
+        opacity="0.28"
+      />
+    </g>
+    <polygon
+      data-anim="panel-glow"
+      points="84,412 316,386 346,432 104,454"
+      fill="none"
+      stroke="#F2A93B"
+      stroke-width="2"
+    />
+
+    <!-- Energy lines -->
+    <path
+      d="M326 436 L348 436 L348 518"
+      fill="none"
+      stroke="#8B99A6"
+      stroke-width="4"
+      stroke-linejoin="round"
+    />
+    <path
+      data-anim="energy-line"
+      d="M326 436 L348 436 L348 518"
+      fill="none"
+      stroke="#F2A93B"
+      stroke-width="3.2"
+      stroke-dasharray="8 8"
+      stroke-linecap="round"
+    />
+    <path
+      data-anim="energy-line"
+      d="M348 564 L348 602"
+      fill="none"
+      stroke="#F2A93B"
+      stroke-width="3.2"
+      stroke-dasharray="7 7"
+      stroke-linecap="round"
+    />
+
+    <!-- Inverter & Meter -->
+    <g transform="translate(328, 514)">
+      <rect width="40" height="50" rx="5" fill="#FFFFFF" stroke="#10243A" stroke-width="2" />
+      <rect x="6" y="7" width="28" height="13" rx="2" fill="#10243A" />
+      <circle data-anim="inverter-led" cx="14" cy="30" r="3" fill="#2A9D62" />
+    </g>
+    <g transform="translate(330, 598)">
+      <rect width="36" height="44" rx="4" fill="#EAEEF1" stroke="#2B5B6C" stroke-width="2" />
+      <rect x="6" y="7" width="24" height="12" rx="1.5" fill="#10243A" />
+      <circle cx="18" cy="30" r="4.5" fill="#2B5B6C" />
+    </g>
+  </svg>
+
+  <!-- HTML Content Overlay (Readable typography + Electricity Bill Illustration + Main CTA) -->
+  <div class="solar-intro__overlay container">
+    <div class="solar-intro__cta-block" data-anim="cta">
+      <h1 class="solar-intro__headline">Let the sun pay your electricity bill.</h1>
+      <p class="solar-intro__sub">
+        Thoughtfully engineered on-grid, hybrid, and off-grid rooftop solar for homes and businesses in Jaunpur.
+      </p>
+      <div class="solar-intro__actions">
+        <a href={ctaHref} class="btn btn--primary">Get free site survey</a>
+        <a href="/services" class="btn btn--outline-light">View services</a>
+      </div>
+    </div>
+
+    <aside
+      class="solar-intro__bill-card"
+      aria-label="Illustrative electricity bill comparison"
+      data-anim="bill-card"
+    >
+      <div class="bill-card__top">
+        <span class="bill-card__label">Example Electricity Bill</span>
+        <span class="bill-card__tag">Sample</span>
+      </div>
+      <div class="bill-card__amount tabular" data-anim="bill-amount">₹300</div>
+      <div class="bill-card__track" aria-hidden="true">
+        <div class="bill-card__bar" data-anim="bill-bar"></div>
+      </div>
+      <p class="bill-card__scale">
+        <span>Illustrative start: ₹3,200</span>
+        <span>Example: ₹300</span>
+      </p>
+      <p class="bill-card__disclaimer">Illustration only. Actual savings vary.</p>
+    </aside>
+  </div>
+
+  <!-- Scroll cue (never hijacks scrolling) -->
+  <a href="#hero-details" class="solar-intro__scroll" aria-label="Scroll down to explore Meera Enterprises">
+    <span>Scroll</span>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 5v14m-6-6 6 6 6-6" />
+    </svg>
+  </a>
+</section>
+
+<script>
+  import { initSolarIntro } from '../scripts/solar-animation';
+  initSolarIntro();
+</script>
+
+<style>
+  .solar-intro {
+    position: relative;
+    min-height: min(92svh, 760px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    background: #0b1929;
+    color: var(--off-white);
+  }
+
+  .solar-intro__sky {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .solar-intro__sky--dawn {
+    background: linear-gradient(180deg, #0b1929 0%, #10243a 55%, #1c3a56 100%);
+  }
+
+  /* Final daylight sky sits visible by default (static / no-JS / reduced-motion fallback!) */
+  .solar-intro__sky--day {
+    background: linear-gradient(
+      180deg,
+      #10243a 0%,
+      #1d4266 36%,
+      #4a7691 66%,
+      #e6be7d 92%,
+      #f2cf94 100%
+    );
+    opacity: 1;
+  }
+
+  .solar-intro__controls {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 1.25rem;
+  }
+
+  .solar-intro__eyebrow {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(248, 247, 242, 0.85);
+  }
+
+  .solar-intro__btn-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .solar-intro__ctrl-btn {
+    min-height: 36px;
+    padding: 0.4rem 0.875rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(248, 247, 242, 0.35);
+    background: rgba(11, 25, 41, 0.65);
+    color: var(--off-white);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .solar-intro__ctrl-btn:hover {
+    background: rgba(11, 25, 41, 0.9);
+    border-color: var(--amber);
+  }
+
+  .solar-intro__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .solar-intro__svg--desktop {
+    display: none;
+  }
+
+  .solar-intro__svg--mobile {
+    display: block;
+  }
+
+  @media (min-width: 768px) {
+    .solar-intro__svg--desktop {
+      display: block;
+    }
+
+    .solar-intro__svg--mobile {
+      display: none;
+    }
+  }
+
+  .solar-intro__overlay {
+    position: relative;
+    z-index: 3;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: flex-start;
+    gap: 1.25rem;
+    padding-top: 1.25rem;
+    padding-bottom: 18rem;
+  }
+
+  @media (min-width: 768px) {
+    .solar-intro__overlay {
+      justify-content: center;
+      padding-top: 2rem;
+      padding-bottom: 5rem;
+      max-width: var(--container-max);
+    }
+  }
+
+  .solar-intro__cta-block {
+    max-width: 31rem;
+  }
+
+  .solar-intro__headline {
+    color: #ffffff;
+    font-size: clamp(2rem, 4.4vw, 3.35rem);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    text-shadow: 0 2px 20px rgba(11, 25, 41, 0.45);
+  }
+
+  .solar-intro__sub {
+    margin-top: 0.875rem;
+    color: rgba(248, 247, 242, 0.9);
+    font-size: clamp(0.95rem, 1.5vw, 1.1rem);
+    line-height: 1.55;
+    max-width: 28rem;
+    text-shadow: 0 1px 12px rgba(11, 25, 41, 0.45);
+  }
+
+  .solar-intro__actions {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .solar-intro__bill-card {
+    width: min(100%, 280px);
+    padding: 0.95rem 1.1rem;
+    border-radius: var(--radius-lg);
+    background: rgba(255, 255, 255, 0.97);
+    color: var(--navy);
+    border: 1px solid rgba(16, 36, 58, 0.14);
+    box-shadow: 0 14px 32px rgba(11, 25, 41, 0.28);
+  }
+
+  .bill-card__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .bill-card__label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+
+  .bill-card__tag {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    background: var(--amber-tint);
+    color: #7c4d07;
+  }
+
+  .bill-card__amount {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--navy);
+    margin-top: 0.35rem;
+  }
+
+  .bill-card__track {
+    margin-top: 0.625rem;
+    height: 7px;
+    border-radius: 999px;
+    background: #e7e3d7;
+    overflow: hidden;
+  }
+
+  .bill-card__bar {
+    height: 100%;
+    width: 100%;
+    transform-origin: left center;
+    transform: scaleX(0.094);
+    background: var(--amber);
+    border-radius: 999px;
+  }
+
+  .bill-card__scale {
+    margin-top: 0.4rem;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.6875rem;
+    color: var(--text-subtle);
+  }
+
+  .bill-card__disclaimer {
+    margin-top: 0.55rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #7c4d07;
+  }
+
+  .solar-intro__scroll {
+    position: relative;
+    z-index: 4;
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 1rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: var(--radius-pill);
+    background: rgba(11, 25, 41, 0.7);
+    color: rgba(248, 247, 242, 0.92);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: 1px solid rgba(248, 247, 242, 0.25);
+  }
+
+  .solar-intro__scroll:hover {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  @media (min-width: 1024px) {
+    .solar-intro {
+      min-height: min(88svh, 740px);
+    }
+
+    .solar-intro__overlay {
+      padding-top: 1rem;
+      padding-bottom: 4.5rem;
+    }
+
+    .solar-intro__bill-card {
+      margin-top: 0.25rem;
+    }
+  }
+</style>
