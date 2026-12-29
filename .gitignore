@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+.astro/
+.vercel/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Testing & logs
+coverage/
+test-results/
+playwright-report/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

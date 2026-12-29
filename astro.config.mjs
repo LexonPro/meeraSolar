@@ -1,0 +1,22 @@
+import { defineConfig } from 'astro/config';
+import vercel from '@astrojs/vercel';
+
+const siteUrl = process.env.PUBLIC_SITE_URL || 'https://meerasolar.in';
+
+export default defineConfig({
+  site: siteUrl,
+  output: 'server',
+  adapter: vercel({
+    webAnalytics: { enabled: false },
+  }),
+  security: {
+    checkOrigin: true,
+  },
+  prefetch: {
+    prefetchAll: false,
+    defaultStrategy: 'hover',
+  },
+  build: {
+    inlineStylesheets: 'auto',
+  },
+});
