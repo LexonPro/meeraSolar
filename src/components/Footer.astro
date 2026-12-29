@@ -1,0 +1,250 @@
+---
+import type { BusinessSettings, SocialSettings } from '../lib/defaults';
+import { getIconSvg } from '../lib/icons';
+
+interface Props {
+  business: BusinessSettings;
+  social: SocialSettings;
+}
+
+const { business, social } = Astro.props;
+const currentYear = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container site-footer__grid">
+    <div class="site-footer__brand">
+      <div class="footer-brand">
+        <svg width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect width="64" height="64" rx="14" fill="#1A3552" />
+          <circle cx="32" cy="24" r="10" fill="#F2A93B" />
+          <path d="M12 43h40l-4.5-10h-31L12 43Z" fill="#2B5B6C" />
+          <path d="M16.5 33h31L52 43H12l4.5-10Z" stroke="#F8F7F2" stroke-width="2" stroke-linejoin="round" />
+        </svg>
+        <div>
+          <p class="footer-brand__name">{business.name}</p>
+          <p class="footer-brand__est">Established {business.established}</p>
+        </div>
+      </div>
+      <p class="site-footer__about">
+        Residential and commercial solar installations, on-grid, hybrid, and off-grid systems,
+        PM Surya Ghar documentation assistance, net metering, and maintenance across Jaunpur district.
+      </p>
+      <div class="social-row" aria-label="Social media links">
+        <a href={social.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+          <span set:html={getIconSvg('facebook', 'icon', 18)} />
+        </a>
+        <a href={social.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+          <span set:html={getIconSvg('instagram', 'icon', 18)} />
+        </a>
+        <a href={social.youtube} target="_blank" rel="noopener noreferrer" aria-label="YouTube">
+          <span set:html={getIconSvg('youtube', 'icon', 18)} />
+        </a>
+      </div>
+    </div>
+
+    <div>
+      <h2 class="footer-heading">Pages</h2>
+      <ul class="footer-links">
+        <li><a href="/">Home</a></li>
+        <li><a href="/about">About Us</a></li>
+        <li><a href="/services">Services & Systems</a></li>
+        <li><a href="/projects">Projects Gallery</a></li>
+        <li><a href="/contact">Contact & Survey</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <h2 class="footer-heading">Key Services</h2>
+      <ul class="footer-links">
+        <li><a href="/services#residential-solar-installation">Residential Solar</a></li>
+        <li><a href="/services#commercial-solar-installation">Commercial Solar</a></li>
+        <li><a href="/services#on-grid-solar-systems">On-Grid, Hybrid & Off-Grid</a></li>
+        <li><a href="/services#pm-surya-ghar-assistance">PM Surya Ghar Assistance</a></li>
+        <li><a href="/services#inverter-repair-maintenance">AMC & Inverter Repair</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <h2 class="footer-heading">Contact</h2>
+      <address class="footer-address">
+        <p>{business.address}</p>
+        <p>
+          <a href={`tel:${business.phoneHref}`} class="tabular">{business.phone}</a>
+        </p>
+        <p>
+          <a href={`mailto:${business.email}`} class="footer-email">{business.email}</a>
+        </p>
+        <p class="footer-hours">{business.hours}</p>
+      </address>
+    </div>
+  </div>
+
+  <div class="site-footer__bottom">
+    <div class="container site-footer__bottom-inner">
+      <p>© {currentYear} {business.name}. All rights reserved.</p>
+      <p class="site-footer__note">
+        Brand names listed reflect equipment handled; no authorized dealership or government affiliation is claimed unless separately verified.
+      </p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    background: var(--navy);
+    color: rgba(248, 247, 242, 0.86);
+    border-top: 3px solid var(--amber);
+    margin-top: auto;
+  }
+
+  .site-footer__grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+    padding-block: 3.5rem 2.75rem;
+  }
+
+  @media (min-width: 640px) {
+    .site-footer__grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .site-footer__grid {
+      grid-template-columns: 1.5fr 0.8fr 1fr 1.25fr;
+      gap: 2.5rem;
+    }
+  }
+
+  .footer-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .footer-brand__name {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #ffffff;
+  }
+
+  .footer-brand__est {
+    font-size: 0.75rem;
+    color: var(--amber);
+    font-weight: 600;
+    margin-top: 2px;
+  }
+
+  .site-footer__about {
+    margin-top: 1rem;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: rgba(248, 247, 242, 0.74);
+    max-width: 34ch;
+  }
+
+  .social-row {
+    margin-top: 1.25rem;
+    display: flex;
+    gap: 0.625rem;
+  }
+
+  .social-row a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(248, 247, 242, 0.2);
+    color: #f8f7f2;
+    transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  }
+
+  .social-row a:hover {
+    border-color: var(--amber);
+    color: var(--amber);
+    background: rgba(242, 169, 59, 0.08);
+  }
+
+  .footer-heading {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 1rem;
+  }
+
+  .footer-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.55rem;
+    font-size: 0.92rem;
+  }
+
+  .footer-links a {
+    color: rgba(248, 247, 242, 0.82);
+  }
+
+  .footer-links a:hover {
+    color: var(--amber);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .footer-address {
+    font-style: normal;
+    display: grid;
+    gap: 0.55rem;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: rgba(248, 247, 242, 0.82);
+  }
+
+  .footer-address a:hover {
+    color: var(--amber);
+    text-decoration: underline;
+  }
+
+  .footer-email {
+    word-break: break-word;
+  }
+
+  .footer-hours {
+    font-size: 0.8125rem;
+    color: rgba(248, 247, 242, 0.65);
+    margin-top: 0.25rem;
+  }
+
+  .site-footer__bottom {
+    border-top: 1px solid rgba(248, 247, 242, 0.12);
+    background: var(--navy-deep);
+    padding-block: 1.25rem;
+  }
+
+  .site-footer__bottom-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: rgba(248, 247, 242, 0.66);
+  }
+
+  @media (min-width: 768px) {
+    .site-footer__bottom-inner {
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+      gap: 2rem;
+    }
+  }
+
+  .site-footer__note {
+    max-width: 58ch;
+  }
+</style>

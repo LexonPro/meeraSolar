@@ -1,0 +1,88 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import ProjectGallery from '../components/ProjectGallery.astro';
+import {
+  applyPublicCacheHeaders,
+  getPublishedProjects,
+  getSiteSettings,
+} from '../lib/content';
+import { buildBreadcrumbJsonLd, buildLocalBusinessJsonLd } from '../lib/seo';
+
+applyPublicCacheHeaders(Astro.response.headers);
+const [{ settings }, projects] = await Promise.all([
+  getSiteSettings(),
+  getPublishedProjects(),
+]);
+
+const jsonLd = [
+  buildLocalBusinessJsonLd(settings.business, settings.social),
+  buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    { name: 'Projects', path: '/projects' },
+  ]),
+];
+---
+
+<MainLayout
+  title={settings.seo.projectsTitle}
+  description={settings.seo.projectsDescription}
+  settings={settings}
+  canonicalPath="/projects"
+  jsonLd={jsonLd}
+>
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Projects</span>
+      </nav>
+      <h1>Project Gallery</h1>
+      <p class="lead">
+        A dedicated record of real, verified installations with location, system type, verified
+        capacity, and completion date—added only after documentation is confirmed.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <ProjectGallery projects={projects} />
+
+      <div class="project-standards">
+        <h2>What every published project entry includes</h2>
+        <ul>
+          <li>Original site photograph(s) with descriptive alt text</li>
+          <li>Project title and locality within Jaunpur district</li>
+          <li>System type (On-Grid, Hybrid, Off-Grid, Commercial, or Maintenance)</li>
+          <li>Verified system capacity (kW) only when confirmed</li>
+          <li>Verified completion date only when confirmed</li>
+          <li>Short technical description of the installation</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</MainLayout>
+
+<style>
+  .project-standards {
+    margin-top: 3rem;
+    padding: 1.75rem;
+    border-radius: var(--radius-lg);
+    background: var(--surface-warm);
+    border: 1px solid var(--border);
+  }
+
+  .project-standards h2 {
+    font-size: 1.35rem;
+  }
+
+  .project-standards ul {
+    margin: 1rem 0 0;
+    padding-left: 1.25rem;
+    display: grid;
+    gap: 0.45rem;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+</style>

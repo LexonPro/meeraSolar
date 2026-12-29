@@ -1,0 +1,232 @@
+---
+import type { ProjectItem } from '../lib/defaults';
+import { getIconSvg } from '../lib/icons';
+
+interface Props {
+  projects: ProjectItem[];
+  compact?: boolean;
+}
+
+const { projects, compact = false } = Astro.props;
+
+const systemLabels: Record<ProjectItem['system_type'], string> = {
+  'on-grid': 'On-Grid',
+  hybrid: 'Hybrid',
+  'off-grid': 'Off-Grid',
+  commercial: 'Commercial',
+  maintenance: 'Maintenance',
+};
+---
+
+{projects.length === 0 ? (
+  <div class="gallery-empty">
+    <div class="gallery-empty__content">
+      <span class="badge badge--amber">Verified Projects Only</span>
+      <h3>Verified project documentation is being compiled</h3>
+      <p>
+        We do not publish stock imagery or fictional customer installations as completed work.
+        Real photographs, verified system capacities, locations, and completion dates will be added here
+        directly through our admin gallery as each installation is documented.
+      </p>
+      <div class="gallery-empty__actions">
+        <a href="/contact#enquiry-form" class="btn btn--primary btn--sm">Request a site survey</a>
+        <a href="/services" class="btn btn--outline btn--sm">Explore our services</a>
+      </div>
+    </div>
+    <figure class="gallery-empty__visual">
+      <div class="photo-frame gallery-empty__frame">
+        <img
+          src="/images/solar-commercial-rooftop.webp"
+          alt="Illustrative photograph of a flat-roof commercial solar panel installation"
+          width="1280"
+          height="720"
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
+      <figcaption class="photo-caption">
+        Illustrative visual only — not a customer installation by Meera Enterprises (Solar).
+      </figcaption>
+    </figure>
+  </div>
+) : (
+  <div class:list={['projects-grid', { 'projects-grid--compact': compact }]}>
+    {projects.map((project) => {
+      const cover = project.media[0];
+      return (
+        <article class="project-card">
+          <div class="project-card__media photo-frame">
+            {cover ? (
+              <img
+                src={cover.public_url}
+                alt={cover.alt_text || `${project.title} in ${project.location}`}
+                width="960"
+                height="640"
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <div class="project-card__placeholder" aria-label="No photograph uploaded yet">
+                <span set:html={getIconSvg('sun', 'icon', 28)} />
+                <span>Photo pending upload</span>
+              </div>
+            )}
+          </div>
+          <div class="project-card__body">
+            <div class="project-card__meta">
+              <span class="badge badge--navy">{systemLabels[project.system_type]}</span>
+              {project.capacity_kw !== null && (
+                <span class="badge badge--amber tabular">{project.capacity_kw} kW</span>
+              )}
+            </div>
+            <h3>{project.title}</h3>
+            <p class="project-card__location">
+              <span set:html={getIconSvg('map-pin', 'icon', 15)} />
+              <span>{project.location}</span>
+            </p>
+            {project.description && <p class="project-card__desc">{project.description}</p>}
+            {project.completion_date && (
+              <p class="project-card__date tabular">
+                Completed: {new Date(project.completion_date).toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}
+              </p>
+            )}
+          </div>
+        </article>
+      );
+    })}
+  </div>
+)}
+
+<style>
+  .gallery-empty {
+    display: grid;
+    gap: 2rem;
+    align-items: center;
+    padding: 1.75rem;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
+  }
+
+  @media (min-width: 900px) {
+    .gallery-empty {
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 2.5rem;
+      padding: 2.5rem;
+    }
+  }
+
+  .gallery-empty__content h3 {
+    margin-top: 0.75rem;
+    font-size: 1.5rem;
+  }
+
+  .gallery-empty__content p {
+    margin-top: 0.75rem;
+    color: var(--text-muted);
+    line-height: 1.65;
+  }
+
+  .gallery-empty__actions {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .gallery-empty__visual {
+    margin: 0;
+  }
+
+  .gallery-empty__frame {
+    aspect-ratio: 16 / 9;
+  }
+
+  .projects-grid {
+    display: grid;
+    gap: 1.5rem;
+    grid-template-columns: 1fr;
+  }
+
+  @media (min-width: 768px) {
+    .projects-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 1100px) {
+    .projects-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .project-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .project-card__media {
+    aspect-ratio: 3 / 2;
+    border-radius: 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .project-card__placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background: var(--surface-warm);
+    color: var(--text-subtle);
+    font-size: 0.875rem;
+  }
+
+  .project-card__body {
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    flex: 1;
+  }
+
+  .project-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .project-card__location {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.875rem;
+    color: var(--teal);
+    font-weight: 600;
+  }
+
+  .project-card__desc {
+    font-size: 0.92rem;
+    color: var(--text-muted);
+    line-height: 1.55;
+  }
+
+  .project-card__date {
+    margin-top: auto;
+    font-size: 0.8rem;
+    color: var(--text-subtle);
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+  }
+</style>

@@ -1,0 +1,353 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import ContactForm from '../components/ContactForm.astro';
+import { applyPublicCacheHeaders, getSiteSettings } from '../lib/content';
+import {
+  buildDefaultWhatsAppMessage,
+  buildWhatsAppUrl,
+  SERVICE_AREAS,
+} from '../lib/defaults';
+import { getIconSvg } from '../lib/icons';
+import { buildBreadcrumbJsonLd, buildLocalBusinessJsonLd } from '../lib/seo';
+
+applyPublicCacheHeaders(Astro.response.headers);
+const { settings } = await getSiteSettings();
+
+const mapQuery =
+  (import.meta.env.PUBLIC_MAP_QUERY as string | undefined) ||
+  process.env.PUBLIC_MAP_QUERY ||
+  encodeURIComponent(settings.business.address).replace(/%20/g, '+');
+
+const mapEmbedSrc = `https://maps.google.com/maps?q=${mapQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
+const mapOpenHref = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
+const waHref = buildWhatsAppUrl(settings.business.whatsapp, buildDefaultWhatsAppMessage());
+
+const jsonLd = [
+  buildLocalBusinessJsonLd(settings.business, settings.social),
+  buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    { name: 'Contact', path: '/contact' },
+  ]),
+];
+---
+
+<MainLayout
+  title={settings.seo.contactTitle}
+  description={settings.seo.contactDescription}
+  settings={settings}
+  canonicalPath="/contact"
+  jsonLd={jsonLd}
+>
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Contact</span>
+      </nav>
+      <h1>Contact {settings.business.name}</h1>
+      <p class="lead">
+        Reach us by phone, WhatsApp, email, or visit our office in Lakhanpur on Shahganj Road,
+        Jaunpur. Open Monday–Sunday, 10:00 AM–10:00 PM.
+      </p>
+    </div>
+  </section>
+
+  <section id="enquiry-form" class="section">
+    <div class="container contact-grid">
+      <div class="contact-info">
+        <h2>Direct contact details</h2>
+        <div class="info-cards">
+          <div class="info-card">
+            <span class="info-card__icon" set:html={getIconSvg('map-pin', 'icon', 20)} />
+            <div>
+              <h3>Office Address</h3>
+              <p>{settings.business.address}</p>
+            </div>
+          </div>
+
+          <div class="info-card">
+            <span class="info-card__icon" set:html={getIconSvg('phone', 'icon', 20)} />
+            <div>
+              <h3>Phone & WhatsApp</h3>
+              <p>
+                <a href={`tel:${settings.business.phoneHref}`} class="text-link tabular">
+                  {settings.business.phone}
+                </a>
+              </p>
+              <p style="margin-top: 0.25rem;">
+                <a href={waHref} target="_blank" rel="noopener noreferrer" class="text-link">
+                  Chat on WhatsApp
+                </a>
+              </p>
+            </div>
+          </div>
+
+          <div class="info-card">
+            <span class="info-card__icon" set:html={getIconSvg('mail', 'icon', 20)} />
+            <div>
+              <h3>Email</h3>
+              <p>
+                <a href={`mailto:${settings.business.email}`} class="text-link" style="word-break: break-word;">
+                  {settings.business.email}
+                </a>
+              </p>
+            </div>
+          </div>
+
+          <div class="info-card">
+            <span class="info-card__icon" set:html={getIconSvg('clock', 'icon', 20)} />
+            <div>
+              <h3>Business Hours</h3>
+              <p>{settings.business.hours}</p>
+              <p class="info-card__note">{settings.business.hoursNote}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="social-block">
+          <h3>Follow us</h3>
+          <div class="social-links">
+            <a href={settings.social.facebook} target="_blank" rel="noopener noreferrer">
+              <span set:html={getIconSvg('facebook', 'icon', 18)} />
+              <span>Facebook</span>
+            </a>
+            <a href={settings.social.instagram} target="_blank" rel="noopener noreferrer">
+              <span set:html={getIconSvg('instagram', 'icon', 18)} />
+              <span>Instagram</span>
+            </a>
+            <a href={settings.social.youtube} target="_blank" rel="noopener noreferrer">
+              <span set:html={getIconSvg('youtube', 'icon', 18)} />
+              <span>YouTube</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <ContactForm
+          business={settings.business}
+          sourcePage="/contact"
+          idPrefix="contact-enquiry"
+          heading="Send an enquiry"
+          subheading="Select a service and share your locality in Jaunpur for a practical callback."
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- Google Maps Embed (address-based; pin to be verified against physical premises before launch) -->
+  <section class="section section--surface">
+    <div class="container">
+      <div class="map-header">
+        <div>
+          <span class="eyebrow">Location Map</span>
+          <h2>Lakhanpur, Shahganj Road, Jaunpur</h2>
+          <p class="map-note">
+            Address-based Google Maps search embed. Please verify the exact map pin against the
+            physical storefront before final production launch.
+          </p>
+        </div>
+        <a href={mapOpenHref} target="_blank" rel="noopener noreferrer" class="btn btn--outline btn--sm">
+          Open in Google Maps
+          <span set:html={getIconSvg('arrow-right', 'icon', 15)} />
+        </a>
+      </div>
+
+      <div class="map-frame">
+        <iframe
+          title="Google Maps location for Meera Enterprises (Solar), Lakhanpur, Shahganj Road, Jaunpur"
+          src={mapEmbedSrc}
+          width="100%"
+          height="420"
+          style="border: 0;"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen
+        ></iframe>
+      </div>
+
+      <div class="areas-row">
+        <h3>Service Areas</h3>
+        <p>{SERVICE_AREAS.join(' · ')}</p>
+      </div>
+    </div>
+  </section>
+</MainLayout>
+
+<script>
+  // Pre-select service query param when arriving from /services#... CTA
+  const params = new URLSearchParams(window.location.search);
+  const serviceParam = params.get('service');
+  if (serviceParam) {
+    const select = document.querySelector<HTMLSelectElement>('select[name="service_requested"]');
+    if (select) {
+      const normalized = serviceParam.toLowerCase();
+      for (const option of Array.from(select.options)) {
+        if (
+          option.value.toLowerCase() === normalized ||
+          option.value.toLowerCase().includes(normalized.split(' ')[0] || '')
+        ) {
+          select.value = option.value;
+          break;
+        }
+      }
+    }
+  }
+</script>
+
+<style>
+  .contact-grid {
+    display: grid;
+    gap: 2.5rem;
+    align-items: start;
+  }
+
+  @media (min-width: 960px) {
+    .contact-grid {
+      grid-template-columns: 0.9fr 1.1fr;
+      gap: 3.5rem;
+    }
+  }
+
+  .contact-info h2 {
+    font-size: 1.75rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .info-cards {
+    display: grid;
+    gap: 0.875rem;
+  }
+
+  .info-card {
+    display: flex;
+    gap: 0.875rem;
+    padding: 1.15rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+
+  .info-card__icon {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-md);
+    background: var(--amber-tint);
+    color: var(--navy);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .info-card h3 {
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--teal);
+  }
+
+  .info-card p {
+    margin-top: 0.25rem;
+    font-size: 0.95rem;
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  .info-card__note {
+    font-size: 0.82rem !important;
+    color: var(--text-subtle) !important;
+  }
+
+  .social-block {
+    margin-top: 1.75rem;
+  }
+
+  .social-block h3 {
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--teal);
+    margin-bottom: 0.75rem;
+  }
+
+  .social-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+  }
+
+  .social-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 0.95rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--navy);
+  }
+
+  .social-links a:hover {
+    border-color: var(--navy);
+  }
+
+  .map-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .map-note {
+    margin-top: 0.4rem;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    max-width: 58ch;
+  }
+
+  .map-frame {
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-warm);
+  }
+
+  .map-frame iframe {
+    display: block;
+    width: 100%;
+    height: 360px;
+  }
+
+  @media (min-width: 768px) {
+    .map-frame iframe {
+      height: 440px;
+    }
+  }
+
+  .areas-row {
+    margin-top: 1.75rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .areas-row h3 {
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--teal);
+  }
+
+  .areas-row p {
+    margin-top: 0.4rem;
+    font-size: 0.95rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+</style>

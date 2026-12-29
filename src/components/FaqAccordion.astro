@@ -1,0 +1,108 @@
+---
+import type { FaqItem } from '../lib/defaults';
+
+interface Props {
+  faqs: FaqItem[];
+}
+
+const { faqs } = Astro.props;
+---
+
+<div class="faq-list">
+  {faqs.map((faq, idx) => (
+    <details class="faq-item" open={idx === 0}>
+      <summary class="faq-item__q">
+        <span>{faq.question}</span>
+        <span class="faq-item__plus" aria-hidden="true"></span>
+      </summary>
+      <div class="faq-item__a">
+        <p>{faq.answer}</p>
+      </div>
+    </details>
+  ))}
+</div>
+
+<style>
+  .faq-list {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .faq-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    transition: border-color 140ms ease;
+  }
+
+  .faq-item[open] {
+    border-color: var(--border-strong);
+  }
+
+  .faq-item__q {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.15rem 1.35rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--navy);
+    line-height: 1.4;
+  }
+
+  .faq-item__q::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq-item__q:hover {
+    background: rgba(16, 36, 58, 0.02);
+  }
+
+  .faq-item__plus {
+    position: relative;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  .faq-item__plus::before,
+  .faq-item__plus::after {
+    content: '';
+    position: absolute;
+    background: var(--teal);
+    border-radius: 2px;
+    transition: transform 160ms ease, opacity 160ms ease;
+  }
+
+  .faq-item__plus::before {
+    top: 8px;
+    left: 0;
+    width: 18px;
+    height: 2px;
+  }
+
+  .faq-item__plus::after {
+    top: 0;
+    left: 8px;
+    width: 2px;
+    height: 18px;
+  }
+
+  .faq-item[open] .faq-item__plus::after {
+    transform: rotate(90deg);
+    opacity: 0;
+  }
+
+  .faq-item__a {
+    padding: 0 1.35rem 1.25rem;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    line-height: 1.65;
+    border-top: 1px solid var(--border);
+    padding-top: 0.9rem;
+  }
+</style>

@@ -1,0 +1,275 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import { applyPublicCacheHeaders, getSiteSettings } from '../lib/content';
+import { BRANDS_HANDLED, SERVICE_AREAS } from '../lib/defaults';
+import { getIconSvg } from '../lib/icons';
+import { buildBreadcrumbJsonLd, buildLocalBusinessJsonLd } from '../lib/seo';
+
+applyPublicCacheHeaders(Astro.response.headers);
+const { settings } = await getSiteSettings();
+const jsonLd = [
+  buildLocalBusinessJsonLd(settings.business, settings.social),
+  buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    { name: 'About', path: '/about' },
+  ]),
+];
+---
+
+<MainLayout
+  title={settings.seo.aboutTitle}
+  description={settings.seo.aboutDescription}
+  settings={settings}
+  canonicalPath="/about"
+  jsonLd={jsonLd}
+>
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">About</span>
+      </nav>
+      <h1>About {settings.business.name}</h1>
+      <p class="lead">
+        Established on {settings.business.established} in Lakhanpur, Shahganj Road, Jaunpur —
+        focused on practical, transparently scoped rooftop solar systems.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container about-grid">
+      <div class="about-copy">
+        <span class="eyebrow">Who We Are</span>
+        <h2>{settings.about.introTitle}</h2>
+        <p>{settings.about.introBody}</p>
+
+        <h3 style="margin-top: 2rem;">{settings.about.missionTitle}</h3>
+        <p>{settings.about.missionBody}</p>
+
+        <h3 style="margin-top: 2rem;">Residential & Commercial Scope</h3>
+        <p>{settings.about.scopeBody}</p>
+
+        <div class="about-cta">
+          <a href="/services" class="btn btn--primary">Explore all services</a>
+          <a href="/contact#enquiry-form" class="btn btn--outline">Book a site survey</a>
+        </div>
+      </div>
+
+      <aside class="about-aside">
+        <figure style="margin: 0;">
+          <div class="photo-frame" style="aspect-ratio: 16 / 9;">
+            <img
+              src="/images/solar-residential-hero.webp"
+              alt="Illustrative architectural visual of a flat-roof Indian home with rooftop solar panels"
+              width="1280"
+              height="720"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="photo-caption">
+            Illustrative rooftop visual only — not a Meera Enterprises customer site.
+          </figcaption>
+        </figure>
+
+        <div class="info-panel">
+          <h3>Business Details</h3>
+          <dl>
+            <div>
+              <dt>Business Name</dt>
+              <dd>{settings.business.name}</dd>
+            </div>
+            <div>
+              <dt>Established</dt>
+              <dd class="tabular">{settings.business.established}</dd>
+            </div>
+            <div>
+              <dt>Address</dt>
+              <dd>{settings.business.address}</dd>
+            </div>
+            <div>
+              <dt>Phone & WhatsApp</dt>
+              <dd>
+                <a href={`tel:${settings.business.phoneHref}`} class="text-link tabular">
+                  {settings.business.phone}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt>Email</dt>
+              <dd>
+                <a href={`mailto:${settings.business.email}`} class="text-link" style="word-break: break-word;">
+                  {settings.business.email}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt>Working Hours</dt>
+              <dd>{settings.business.hours}</dd>
+            </div>
+          </dl>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section section--surface">
+    <div class="container">
+      <div class="two-col">
+        <div>
+          <span class="eyebrow">Brands Handled</span>
+          <h2>Components we work with</h2>
+          <p class="lead">
+            Equipment is selected to match site specifications and local availability. We do not
+            represent ourselves as an authorized dealer or certified partner of any brand unless
+            independently verified.
+          </p>
+          <ul class="plain-list">
+            {BRANDS_HANDLED.map((b) => (
+              <li>
+                <strong>{b.name}</strong> — {b.note}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <span class="eyebrow">Coverage</span>
+          <h2>Service locations across Jaunpur</h2>
+          <p class="lead">
+            On-site roof surveys, installations, and service calls cover key routes and towns across
+            Jaunpur district.
+          </p>
+          <ul class="area-pills">
+            {SERVICE_AREAS.map((area) => (
+              <li>
+                <span set:html={getIconSvg('map-pin', 'icon', 14)} />
+                <span>{area}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</MainLayout>
+
+<style>
+  .about-grid {
+    display: grid;
+    gap: 2.5rem;
+    align-items: start;
+  }
+
+  @media (min-width: 960px) {
+    .about-grid {
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 4rem;
+    }
+  }
+
+  .about-copy p {
+    margin-top: 0.85rem;
+    font-size: 1rem;
+    line-height: 1.75;
+    color: var(--text-muted);
+  }
+
+  .about-cta {
+    margin-top: 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .about-aside {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .info-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+  }
+
+  .info-panel h3 {
+    font-size: 1.15rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .info-panel dl {
+    margin: 1rem 0 0;
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .info-panel dt {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--teal);
+  }
+
+  .info-panel dd {
+    margin: 0.2rem 0 0;
+    font-size: 0.94rem;
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  .two-col {
+    display: grid;
+    gap: 3rem;
+  }
+
+  @media (min-width: 900px) {
+    .two-col {
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem;
+    }
+  }
+
+  .plain-list {
+    margin: 1.5rem 0 0;
+    padding-left: 1.15rem;
+    display: grid;
+    gap: 0.65rem;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  .plain-list strong {
+    color: var(--navy);
+  }
+
+  .area-pills {
+    list-style: none;
+    margin: 1.5rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .area-pills li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.9rem;
+    border-radius: var(--radius-pill);
+    background: var(--off-white);
+    border: 1px solid var(--border-strong);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--navy);
+  }
+
+  .area-pills :global(.icon) {
+    color: var(--teal);
+  }
+</style>

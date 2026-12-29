@@ -1,0 +1,225 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import ServiceCard from '../components/ServiceCard.astro';
+import {
+  applyPublicCacheHeaders,
+  getPublishedServices,
+  getSiteSettings,
+} from '../lib/content';
+import { SYSTEM_TYPES } from '../lib/defaults';
+import { buildBreadcrumbJsonLd, buildLocalBusinessJsonLd } from '../lib/seo';
+
+applyPublicCacheHeaders(Astro.response.headers);
+const [{ settings }, services] = await Promise.all([
+  getSiteSettings(),
+  getPublishedServices(),
+]);
+
+const groups = [
+  { key: 'installation', title: 'Installation & EPC', desc: 'Residential, commercial, and turnkey project execution.' },
+  { key: 'system', title: 'Solar System Types', desc: 'How on-grid, hybrid, and off-grid systems work and differ.' },
+  { key: 'subsidy', title: 'Subsidy & Grid Documentation', desc: 'Guidance on PM Surya Ghar paperwork and utility net metering.' },
+  { key: 'maintenance', title: 'Maintenance & Repair', desc: 'Preventive AMC, panel cleaning, and inverter diagnostics.' },
+] as const;
+
+const jsonLd = [
+  buildLocalBusinessJsonLd(settings.business, settings.social),
+  buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    { name: 'Services', path: '/services' },
+  ]),
+];
+---
+
+<MainLayout
+  title={settings.seo.servicesTitle}
+  description={settings.seo.servicesDescription}
+  settings={settings}
+  canonicalPath="/services"
+  jsonLd={jsonLd}
+>
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Services</span>
+      </nav>
+      <h1>Solar Services & Systems</h1>
+      <p class="lead">
+        Clear explanations of every solar installation, documentation, and maintenance service we
+        offer across Jaunpur—with no unverified savings or subsidy guarantees.
+      </p>
+    </div>
+  </section>
+
+  <!-- Quick jump links -->
+  <nav class="jump-bar" aria-label="Service categories">
+    <div class="container jump-bar__inner">
+      {groups.map((g) => (
+        <a href={`#cat-${g.key}`} class="jump-pill">{g.title}</a>
+      ))}
+    </div>
+  </nav>
+
+  <!-- Quick side-by-side comparison of on-grid, hybrid, off-grid -->
+  <section class="section section--surface">
+    <div class="container">
+      <div class="section-header">
+        <span class="eyebrow">At a Glance</span>
+        <h2>On-Grid vs Hybrid vs Off-Grid</h2>
+      </div>
+      <div class="compare-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th scope="col">System Type</th>
+              <th scope="col">Battery Bank</th>
+              <th scope="col">Net Metering</th>
+              <th scope="col">Works During Power Cut</th>
+              <th scope="col">Best Fit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {SYSTEM_TYPES.map((s) => (
+              <tr>
+                <th scope="row">{s.title}</th>
+                <td>
+                  {s.id === 'on-grid' ? 'No' : 'Yes'}
+                </td>
+                <td>
+                  {s.id === 'off-grid' ? 'Not used' : 'Supported (with DISCOM approval)'}
+                </td>
+                <td>
+                  {s.id === 'on-grid' ? 'No (auto shutoff for safety)' : 'Yes (backup circuits / load)'}
+                </td>
+                <td>{s.bestFor}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Detailed service sections -->
+  {groups.map((group, idx) => {
+    const items = services.filter((s) => s.category === group.key);
+    if (items.length === 0) return null;
+    return (
+      <section
+        id={`cat-${group.key}`}
+        class:list={['section', { 'section--warm': idx % 2 === 1 }]}
+      >
+        <div class="container">
+          <div class="section-header">
+            <span class="eyebrow">{group.title}</span>
+            <h2>{group.title}</h2>
+            <p class="lead">{group.desc}</p>
+          </div>
+          <div class="svc-stack">
+            {items.map((service) => (
+              <ServiceCard service={service} variant="detailed" />
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  })}
+
+  <section class="section section--navy">
+    <div class="container cta-strip">
+      <div>
+        <h2>Not sure which setup suits your roof?</h2>
+        <p class="lead">
+          Share your locality in Jaunpur and electricity bill range for a practical recommendation
+          after site inspection.
+        </p>
+      </div>
+      <a href="/contact#enquiry-form" class="btn btn--primary">Request free site survey</a>
+    </div>
+  </section>
+</MainLayout>
+
+<style>
+  .jump-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding-block: 0.75rem;
+  }
+
+  .jump-bar__inner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .jump-pill {
+    padding: 0.45rem 0.9rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--navy);
+  }
+
+  .jump-pill:hover {
+    border-color: var(--navy);
+    background: var(--surface-warm);
+  }
+
+  .compare-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .compare-table {
+    width: 100%;
+    min-width: 680px;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.92rem;
+  }
+
+  .compare-table th,
+  .compare-table td {
+    padding: 1rem 1.15rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    line-height: 1.5;
+  }
+
+  .compare-table thead th {
+    background: var(--navy);
+    color: var(--off-white);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+  }
+
+  .compare-table tbody tr:last-child th,
+  .compare-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .compare-table tbody th {
+    color: var(--navy);
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .svc-stack {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .cta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+</style>

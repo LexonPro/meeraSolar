@@ -1,0 +1,47 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import { getSiteSettings } from '../lib/content';
+
+Astro.response.status = 404;
+const { settings } = await getSiteSettings();
+---
+
+<MainLayout
+  title={`Page Not Found | ${settings.business.name}`}
+  description="The page you requested could not be found."
+  settings={settings}
+>
+  <section class="section">
+    <div class="container not-found">
+      <span class="badge badge--amber">404 Not Found</span>
+      <h1>We couldn’t find that page</h1>
+      <p class="lead">
+        The link may be outdated or moved. Use the links below to browse our solar services or
+        contact our Jaunpur office.
+      </p>
+      <div class="not-found__actions">
+        <a href="/" class="btn btn--primary">Back to Home</a>
+        <a href="/services" class="btn btn--outline">View Services</a>
+        <a href="/contact" class="btn btn--outline">Contact Us</a>
+      </div>
+    </div>
+  </section>
+</MainLayout>
+
+<style>
+  .not-found {
+    max-width: 38rem;
+    padding-block: 3rem;
+  }
+
+  .not-found h1 {
+    margin-top: 1rem;
+  }
+
+  .not-found__actions {
+    margin-top: 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+</style>

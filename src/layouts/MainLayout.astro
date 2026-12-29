@@ -1,0 +1,71 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import WhatsAppButton from '../components/WhatsAppButton.astro';
+import type { SiteSettingsBundle } from '../lib/defaults';
+import { buildCanonicalUrl, getCanonicalBaseUrl, safeJsonLd } from '../lib/seo';
+
+interface Props {
+  title: string;
+  description: string;
+  settings: SiteSettingsBundle;
+  canonicalPath?: string;
+  jsonLd?: Record<string, unknown>[];
+  ogImagePath?: string;
+}
+
+const {
+  title,
+  description,
+  settings,
+  canonicalPath = Astro.url.pathname,
+  jsonLd = [],
+  ogImagePath = '/images/solar-residential-hero.webp',
+} = Astro.props;
+
+const canonicalUrl = buildCanonicalUrl(canonicalPath);
+const baseUrl = getCanonicalBaseUrl();
+const ogImageUrl = `${baseUrl}${ogImagePath}`;
+---
+
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#10243A" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={settings.business.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:locale" content="en_IN" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+
+    {jsonLd.map((block) => (
+      <script type="application/ld+json" set:html={safeJsonLd(block)} />
+    ))}
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <Header business={settings.business} currentPath={Astro.url.pathname} />
+    <main id="main-content">
+      <slot />
+    </main>
+    <Footer business={settings.business} social={settings.social} />
+    <WhatsAppButton business={settings.business} />
+  </body>
+</html>

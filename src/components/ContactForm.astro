@@ -1,0 +1,463 @@
+---
+import {
+  buildDefaultWhatsAppMessage,
+  buildWhatsAppUrl,
+  ENQUIRY_SERVICE_OPTIONS,
+  type BusinessSettings,
+} from '../lib/defaults';
+
+interface Props {
+  business: BusinessSettings;
+  sourcePage?: string;
+  idPrefix?: string;
+  heading?: string;
+  subheading?: string;
+}
+
+const {
+  business,
+  sourcePage = '/',
+  idPrefix = 'enquiry',
+  heading = 'Request a free site survey',
+  subheading = 'Share your details and our Jaunpur team will reach out during working hours (Mon–Sun, 10 AM–10 PM).',
+} = Astro.props;
+
+const web3FormsKey = (
+  (import.meta.env.PUBLIC_WEB3FORMS_ACCESS_KEY as string | undefined) ||
+  process.env.PUBLIC_WEB3FORMS_ACCESS_KEY ||
+  ''
+).trim();
+
+const hasWeb3FormsKey =
+  web3FormsKey.length > 0 && !web3FormsKey.includes('your_web3forms_access_key');
+
+const fallbackWaHref = buildWhatsAppUrl(business.whatsapp, buildDefaultWhatsAppMessage());
+---
+
+<div class="enquiry-card">
+  <div class="enquiry-card__header">
+    <h3>{heading}</h3>
+    <p>{subheading}</p>
+  </div>
+
+  <form
+    class="enquiry-form"
+    novalidate
+    data-enquiry-form
+    data-web3forms-key={hasWeb3FormsKey ? web3FormsKey : ''}
+    data-source-page={sourcePage}
+    data-whatsapp-digits={business.whatsapp}
+  >
+    <!-- Honeypot anti-spam field -->
+    <div class="hp-field" aria-hidden="true">
+      <label for={`${idPrefix}-botcheck`}>Leave this field blank</label>
+      <input
+        id={`${idPrefix}-botcheck`}
+        type="text"
+        name="botcheck"
+        tabindex="-1"
+        autocomplete="off"
+      />
+    </div>
+
+    <div class="enquiry-form__grid">
+      <div class="field">
+        <label for={`${idPrefix}-name`}>Full name <span class="req" aria-hidden="true">*</span></label>
+        <input
+          id={`${idPrefix}-name`}
+          name="name"
+          type="text"
+          autocomplete="name"
+          required
+          minlength="2"
+          maxlength="120"
+          placeholder="Your full name"
+        />
+        <span class="field-error" data-error-for="name" role="alert"></span>
+      </div>
+
+      <div class="field">
+        <label for={`${idPrefix}-phone`}>Mobile number <span class="req" aria-hidden="true">*</span></label>
+        <input
+          id={`${idPrefix}-phone`}
+          name="phone"
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel"
+          required
+          placeholder="10-digit Indian mobile (e.g. 98XXXXXXXX)"
+        />
+        <span class="field-error" data-error-for="phone" role="alert"></span>
+      </div>
+    </div>
+
+    <div class="enquiry-form__grid">
+      <div class="field">
+        <label for={`${idPrefix}-email`}>Email <span class="opt">(optional)</span></label>
+        <input
+          id={`${idPrefix}-email`}
+          name="email"
+          type="email"
+          autocomplete="email"
+          maxlength="160"
+          placeholder="name@example.com"
+        />
+        <span class="field-error" data-error-for="email" role="alert"></span>
+      </div>
+
+      <div class="field">
+        <label for={`${idPrefix}-service`}>Service required <span class="req" aria-hidden="true">*</span></label>
+        <select id={`${idPrefix}-service`} name="service_requested" required>
+          <option value="">Select a service…</option>
+          {ENQUIRY_SERVICE_OPTIONS.map((opt) => (
+            <option value={opt}>{opt}</option>
+          ))}
+        </select>
+        <span class="field-error" data-error-for="service_requested" role="alert"></span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for={`${idPrefix}-message`}>Message / Requirement <span class="req" aria-hidden="true">*</span></label>
+      <textarea
+        id={`${idPrefix}-message`}
+        name="message"
+        required
+        minlength="5"
+        maxlength="2000"
+        placeholder="Share your locality in Jaunpur, roof type, or approximate monthly electricity bill."
+      ></textarea>
+      <span class="field-error" data-error-for="message" role="alert"></span>
+    </div>
+
+    <div class="enquiry-form__footer">
+      <button type="submit" class="btn btn--primary enquiry-form__submit" data-submit-btn>
+        Send enquiry
+      </button>
+      <p class="enquiry-form__note">
+        Or call directly: <a href={`tel:${business.phoneHref}`} class="text-link tabular">{business.phone}</a>
+      </p>
+    </div>
+
+    <div class="enquiry-status" data-status-box hidden role="status" aria-live="polite"></div>
+
+    {!hasWeb3FormsKey && (
+      <p class="enquiry-config-note">
+        Direct email delivery awaits Web3Forms access key configuration; meanwhile you can also{' '}
+        <a href={fallbackWaHref} target="_blank" rel="noopener noreferrer" class="text-link">
+          message us on WhatsApp
+        </a>.
+      </p>
+    )}
+  </form>
+</div>
+
+<script>
+  function normalizeIndianPhoneClient(input: string): string | null {
+    const stripped = input.replace(/[\s\-().]/g, '');
+    const match = stripped.match(/^(?:\+91|91|0)?([6-9]\d{9})$/);
+    return match ? `+91${match[1]}` : null;
+  }
+
+  document.querySelectorAll<HTMLFormElement>('[data-enquiry-form]').forEach((form) => {
+    const startedAt = Date.now();
+    const submitBtn = form.querySelector<HTMLButtonElement>('[data-submit-btn]');
+    const statusBox = form.querySelector<HTMLElement>('[data-status-box]');
+    const web3Key = (form.dataset.web3formsKey || '').trim();
+    const sourcePage = form.dataset.sourcePage || '/';
+    const waDigits = (form.dataset.whatsappDigits || '917800559676').replace(/\D/g, '');
+    let isSubmitting = false;
+
+    const clearErrors = () => {
+      form.querySelectorAll<HTMLElement>('[data-error-for]').forEach((el) => {
+        el.textContent = '';
+      });
+      form.querySelectorAll<HTMLElement>('[aria-invalid="true"]').forEach((el) => {
+        el.removeAttribute('aria-invalid');
+      });
+    };
+
+    const setFieldError = (name: string, message: string) => {
+      const errEl = form.querySelector<HTMLElement>(`[data-error-for="${name}"]`);
+      const fieldEl = form.querySelector<HTMLElement>(`[name="${name}"]`);
+      if (errEl) errEl.textContent = message;
+      if (fieldEl) fieldEl.setAttribute('aria-invalid', 'true');
+    };
+
+    const showStatus = (variant: 'success' | 'warn' | 'error', title: string, detail: string, waMessage?: string) => {
+      if (!statusBox) return;
+      statusBox.hidden = false;
+      statusBox.className = `enquiry-status alert alert--${variant}`;
+      statusBox.replaceChildren();
+
+      const strong = document.createElement('strong');
+      strong.textContent = title;
+      const p = document.createElement('p');
+      p.style.marginTop = '0.25rem';
+      p.textContent = detail;
+      statusBox.appendChild(strong);
+      statusBox.appendChild(p);
+
+      if (waMessage) {
+        const link = document.createElement('a');
+        link.href = `https://wa.me/${waDigits}?text=${encodeURIComponent(waMessage)}`;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.className = 'text-link';
+        link.style.display = 'inline-block';
+        link.style.marginTop = '0.5rem';
+        link.textContent = 'Continue on WhatsApp instead';
+        statusBox.appendChild(link);
+      }
+    };
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (isSubmitting) return;
+
+      clearErrors();
+      if (statusBox) statusBox.hidden = true;
+
+      const formData = new FormData(form);
+      const botcheck = String(formData.get('botcheck') || '').trim();
+      const name = String(formData.get('name') || '').trim();
+      const rawPhone = String(formData.get('phone') || '').trim();
+      const email = String(formData.get('email') || '').trim();
+      const service_requested = String(formData.get('service_requested') || '').trim();
+      const message = String(formData.get('message') || '').trim();
+
+      let hasError = false;
+      if (name.length < 2) {
+        setFieldError('name', 'Please enter your full name (at least 2 characters).');
+        hasError = true;
+      }
+      const phone = normalizeIndianPhoneClient(rawPhone);
+      if (!phone) {
+        setFieldError('phone', 'Enter a valid 10-digit Indian mobile number (starting with 6–9).');
+        hasError = true;
+      }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setFieldError('email', 'Enter a valid email address or leave this field blank.');
+        hasError = true;
+      }
+      if (!service_requested) {
+        setFieldError('service_requested', 'Please select the service you need.');
+        hasError = true;
+      }
+      if (message.length < 5) {
+        setFieldError('message', 'Please enter a brief note about your requirement (at least 5 characters).');
+        hasError = true;
+      }
+
+      if (hasError) {
+        const firstInvalid = form.querySelector<HTMLElement>('[aria-invalid="true"]');
+        firstInvalid?.focus();
+        return;
+      }
+
+      // Guard against duplicate instant clicks
+      isSubmitting = true;
+      const originalLabel = submitBtn?.textContent || 'Send enquiry';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Sending…';
+      }
+
+      let emailStatus: 'sent' | 'failed' | 'unconfigured' = web3Key ? 'failed' : 'unconfigured';
+      let dbStatus: 'saved' | 'failed' | 'unconfigured' = 'failed';
+      let dbErrorMessage = '';
+
+      const waFallbackMsg = `Hello Meera Enterprises (Solar), my name is ${name} (${phone}). Service: ${service_requested}. Details: ${message}`;
+
+      try {
+        // Step 1: Web3Forms email delivery (only if access key is configured)
+        if (web3Key && !botcheck) {
+          try {
+            const w3Res = await fetch('https://api.web3forms.com/submit', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: JSON.stringify({
+                access_key: web3Key,
+                subject: `New Solar Enquiry: ${service_requested} — ${name}`,
+                from_name: 'Meera Enterprises Website',
+                name,
+                phone,
+                email: email || undefined,
+                service_requested,
+                message,
+                source_page: sourcePage,
+                botcheck: '',
+              }),
+            });
+            const w3Data = (await w3Res.json().catch(() => null)) as { success?: boolean } | null;
+            emailStatus = w3Res.ok && w3Data?.success === true ? 'sent' : 'failed';
+          } catch {
+            emailStatus = 'failed';
+          }
+        }
+
+        // Step 2: Secure server-side storage via /api/enquiries (Supabase PostgreSQL)
+        try {
+          const apiRes = await fetch('/api/enquiries', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              name,
+              phone,
+              email,
+              service_requested,
+              message,
+              source_page: sourcePage,
+              botcheck,
+              form_started_at: startedAt,
+            }),
+          });
+          const apiData = (await apiRes.json().catch(() => null)) as {
+            saved?: boolean;
+            code?: string;
+            message?: string;
+          } | null;
+
+          if (apiRes.ok && apiData?.saved === true) {
+            dbStatus = 'saved';
+          } else if (apiRes.status === 503 && apiData?.code === 'DB_NOT_CONFIGURED') {
+            dbStatus = 'unconfigured';
+          } else {
+            dbStatus = 'failed';
+            dbErrorMessage = apiData?.message || '';
+          }
+        } catch {
+          dbStatus = 'failed';
+        }
+
+        // Truthful status reporting — never claim success for an unconfirmed channel!
+        if (emailStatus === 'sent' && dbStatus === 'saved') {
+          form.reset();
+          showStatus(
+            'success',
+            'Enquiry received and saved',
+            'Your enquiry was delivered via email and saved to our enquiry log. We will contact you during working hours (10 AM–10 PM).'
+          );
+        } else if (emailStatus === 'sent' && dbStatus !== 'saved') {
+          form.reset();
+          showStatus(
+            'warn',
+            'Email sent (database record not saved)',
+            'Your enquiry was delivered to our email inbox via Web3Forms, but could not be recorded in the dashboard database at this moment. You do not need to re-submit unless you want to follow up by phone or WhatsApp.',
+            waFallbackMsg
+          );
+        } else if (emailStatus !== 'sent' && dbStatus === 'saved') {
+          form.reset();
+          showStatus(
+            'warn',
+            'Enquiry saved (email notification pending)',
+            emailStatus === 'unconfigured'
+              ? 'Your enquiry has been saved securely in our dashboard. Direct email delivery is not configured yet—you can also message us on WhatsApp for the fastest response.'
+              : 'Your enquiry was saved securely in our dashboard, though the email notification could not be confirmed. You may also reach us directly on WhatsApp or phone.',
+            waFallbackMsg
+          );
+        } else {
+          const reason =
+            emailStatus === 'unconfigured' && dbStatus === 'unconfigured'
+              ? 'Online enquiry delivery is not yet connected (Web3Forms and Supabase keys pending). Your enquiry was NOT sent.'
+              : dbErrorMessage ||
+                'We could not confirm delivery through email or our database. Your enquiry may not have been received.';
+          showStatus('error', 'Unable to submit online', reason, waFallbackMsg);
+        }
+      } finally {
+        isSubmitting = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalLabel;
+        }
+      }
+    });
+  });
+</script>
+
+<style>
+  .enquiry-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    box-shadow: var(--shadow-sm);
+  }
+
+  @media (min-width: 768px) {
+    .enquiry-card {
+      padding: 2rem;
+    }
+  }
+
+  .enquiry-card__header {
+    margin-bottom: 1.5rem;
+  }
+
+  .enquiry-card__header h3 {
+    font-size: 1.375rem;
+  }
+
+  .enquiry-card__header p {
+    margin-top: 0.4rem;
+    color: var(--text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .enquiry-form {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .enquiry-form__grid {
+    display: grid;
+    gap: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .enquiry-form__grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .hp-field {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .req {
+    color: #a42c25;
+  }
+
+  .opt {
+    font-weight: 500;
+    color: var(--text-subtle);
+  }
+
+  .enquiry-form__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 0.25rem;
+  }
+
+  .enquiry-form__submit {
+    min-width: 170px;
+  }
+
+  .enquiry-form__note {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+  }
+
+  .enquiry-config-note {
+    font-size: 0.8125rem;
+    color: var(--text-subtle);
+    border-top: 1px solid var(--border);
+    padding-top: 0.75rem;
+  }
+</style>

@@ -1,0 +1,299 @@
+---
+import type { BusinessSettings } from '../lib/defaults';
+import { getIconSvg } from '../lib/icons';
+
+interface Props {
+  business: BusinessSettings;
+  currentPath: string;
+}
+
+const { business, currentPath } = Astro.props;
+
+const navLinks = [
+  { href: '/', label: 'Home' },
+  { href: '/about', label: 'About' },
+  { href: '/services', label: 'Services' },
+  { href: '/projects', label: 'Projects' },
+  { href: '/contact', label: 'Contact' },
+];
+
+function isActive(href: string): boolean {
+  if (href === '/') return currentPath === '/';
+  return currentPath === href || currentPath.startsWith(`${href}/`);
+}
+---
+
+<header class="site-header" data-header>
+  <div class="container site-header__inner">
+    <a href="/" class="brand" aria-label={`${business.name} — Home`}>
+      <svg class="brand__mark" width="36" height="36" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#10243A" />
+        <circle cx="32" cy="24" r="10" fill="#F2A93B" />
+        <path d="M12 43h40l-4.5-10h-31L12 43Z" fill="#2B5B6C" />
+        <path d="M16.5 33h31L52 43H12l4.5-10Z" stroke="#F8F7F2" stroke-width="2" stroke-linejoin="round" />
+        <path d="M24 33l-2.5 10M32 33v10M40 33l2.5 10M14.2 38h35.6" stroke="#F8F7F2" stroke-width="1.5" stroke-opacity="0.82" />
+      </svg>
+      <span class="brand__text">
+        <span class="brand__name">Meera Enterprises</span>
+        <span class="brand__sub">Solar · Jaunpur</span>
+      </span>
+    </a>
+
+    <nav class="desktop-nav" aria-label="Primary navigation">
+      <ul class="desktop-nav__list">
+        {navLinks.map((link) => (
+          <li>
+            <a
+              href={link.href}
+              class:list={['desktop-nav__link', { 'is-active': isActive(link.href) }]}
+              aria-current={isActive(link.href) ? 'page' : undefined}
+            >
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <a href="/contact#enquiry-form" class="btn btn--primary btn--sm desktop-nav__cta">
+        Get site survey
+      </a>
+    </nav>
+
+    <button
+      type="button"
+      class="menu-toggle"
+      aria-label="Open navigation menu"
+      aria-expanded="false"
+      aria-controls="mobile-nav-drawer"
+      data-menu-toggle
+    >
+      <span class="menu-toggle__open" set:html={getIconSvg('menu', 'icon', 22)} />
+      <span class="menu-toggle__close" hidden set:html={getIconSvg('x', 'icon', 22)} />
+    </button>
+  </div>
+
+  <div id="mobile-nav-drawer" class="mobile-nav" hidden data-mobile-nav>
+    <nav class="container mobile-nav__inner" aria-label="Mobile navigation">
+      <ul class="mobile-nav__list">
+        {navLinks.map((link) => (
+          <li>
+            <a
+              href={link.href}
+              class:list={['mobile-nav__link', { 'is-active': isActive(link.href) }]}
+              aria-current={isActive(link.href) ? 'page' : undefined}
+            >
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div class="mobile-nav__actions">
+        <a href="/contact#enquiry-form" class="btn btn--primary mobile-nav__cta">
+          Get free site survey
+        </a>
+        <a href={`tel:${business.phoneHref}`} class="btn btn--outline mobile-nav__cta tabular">
+          Call {business.phone}
+        </a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
+  const drawer = document.querySelector<HTMLElement>('[data-mobile-nav]');
+  const openIcon = toggle?.querySelector<HTMLElement>('.menu-toggle__open');
+  const closeIcon = toggle?.querySelector<HTMLElement>('.menu-toggle__close');
+
+  function setMenuOpen(isOpen: boolean): void {
+    if (!toggle || !drawer) return;
+    toggle.setAttribute('aria-expanded', String(isOpen));
+    toggle.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
+    drawer.hidden = !isOpen;
+    if (openIcon) openIcon.hidden = isOpen;
+    if (closeIcon) closeIcon.hidden = !isOpen;
+  }
+
+  toggle?.addEventListener('click', () => {
+    const currentlyOpen = toggle.getAttribute('aria-expanded') === 'true';
+    setMenuOpen(!currentlyOpen);
+  });
+
+  drawer?.querySelectorAll('a').forEach((anchor) => {
+    anchor.addEventListener('click', () => setMenuOpen(false));
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && toggle?.getAttribute('aria-expanded') === 'true') {
+      setMenuOpen(false);
+      toggle.focus();
+    }
+  });
+
+  window.matchMedia('(min-width: 960px)').addEventListener('change', (e) => {
+    if (e.matches) setMenuOpen(false);
+  });
+</script>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(248, 247, 242, 0.96);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .site-header__inner {
+    min-height: var(--header-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  .brand__mark {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+
+  .brand__text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+  }
+
+  .brand__name {
+    font-size: 0.98rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--navy);
+    white-space: nowrap;
+  }
+
+  .brand__sub {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+
+  .desktop-nav {
+    display: none;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  .desktop-nav__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  .desktop-nav__link {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding-block: 0.35rem;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: color 140ms ease, border-color 140ms ease;
+  }
+
+  .desktop-nav__link:hover {
+    color: var(--navy);
+  }
+
+  .desktop-nav__link.is-active {
+    color: var(--navy);
+    border-bottom-color: var(--amber);
+  }
+
+  .desktop-nav__cta {
+    white-space: nowrap;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-md);
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--navy);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .menu-toggle:hover {
+    border-color: var(--navy);
+  }
+
+  .mobile-nav {
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+  }
+
+  .mobile-nav__inner {
+    padding-block: 1rem 1.5rem;
+  }
+
+  .mobile-nav__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mobile-nav__link {
+    display: block;
+    padding: 0.85rem 0.25rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--navy);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mobile-nav__link.is-active {
+    color: var(--teal);
+  }
+
+  .mobile-nav__actions {
+    margin-top: 1.25rem;
+    display: grid;
+    gap: 0.625rem;
+  }
+
+  .mobile-nav__cta {
+    width: 100%;
+  }
+
+  @media (min-width: 960px) {
+    .desktop-nav {
+      display: flex;
+    }
+
+    .menu-toggle,
+    .mobile-nav {
+      display: none !important;
+    }
+  }
+</style>
