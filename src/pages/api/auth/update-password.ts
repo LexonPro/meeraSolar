@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { jsonResponse, parseJsonBody, requireActiveAdmin } from '../../lib/admin-helpers';
-import { createSupabaseServerClient } from '../../lib/supabase';
+import { jsonResponse, parseJsonBody, requireActiveAdmin } from '../../../lib/admin-helpers';
+import { createSupabaseServerClient } from '../../../lib/supabase';
 
 const passwordSchema = z.object({
   password: z

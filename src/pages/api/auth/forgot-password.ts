@@ -1,9 +1,9 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { jsonResponse, parseJsonBody } from '../../lib/admin-helpers';
-import { checkRateLimit, getClientIp } from '../../lib/rate-limit';
-import { getCanonicalBaseUrl } from '../../lib/seo';
-import { createSupabaseServerClient, isSupabaseConfigured } from '../../lib/supabase';
+import { jsonResponse, parseJsonBody } from '../../../lib/admin-helpers';
+import { checkRateLimit, getClientIp } from '../../../lib/rate-limit';
+import { getCanonicalBaseUrl } from '../../../lib/seo';
+import { createSupabaseServerClient, isSupabaseConfigured } from '../../../lib/supabase';
 
 const forgotSchema = z.object({
   email: z.string().trim().email('Enter a valid email address.'),

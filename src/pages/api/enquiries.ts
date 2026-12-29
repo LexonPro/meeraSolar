@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
-import { jsonResponse, parseJsonBody } from '../lib/admin-helpers';
-import { checkRateLimit, getClientIp } from '../lib/rate-limit';
-import { createSupabaseAdminClient } from '../lib/supabase';
-import { enquirySubmissionSchema } from '../lib/validation';
+import { jsonResponse, parseJsonBody } from '../../lib/admin-helpers';
+import { checkRateLimit, getClientIp } from '../../lib/rate-limit';
+import { createSupabaseAdminClient } from '../../lib/supabase';
+import { enquirySubmissionSchema } from '../../lib/validation';
 
 export const POST: APIRoute = async ({ request }) => {
   const ip = getClientIp(request);

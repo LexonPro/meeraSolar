@@ -64,11 +64,11 @@ export function createSupabaseServerClient(
           value: cookie.value ?? '',
         }));
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet: Array<{ name: string; value: string; options?: Record<string, unknown> }>) {
         const secure = isProductionCookie();
         for (const { name, value, options } of cookiesToSet) {
           cookies.set(name, value, {
-            ...options,
+            ...(options ?? {}),
             httpOnly: true,
             sameSite: 'lax',
             secure,

@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { jsonResponse, parseJsonBody, sanitizeSafeAdminRedirect } from '../../lib/admin-helpers';
-import { checkRateLimit, getClientIp } from '../../lib/rate-limit';
-import { createSupabaseServerClient, isSupabaseConfigured } from '../../lib/supabase';
+import { jsonResponse, parseJsonBody, sanitizeSafeAdminRedirect } from '../../../lib/admin-helpers';
+import { checkRateLimit, getClientIp } from '../../../lib/rate-limit';
+import { createSupabaseServerClient, isSupabaseConfigured } from '../../../lib/supabase';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email address.'),
