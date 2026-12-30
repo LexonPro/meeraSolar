@@ -597,3 +597,14 @@ p {
 main {
   flex: 1;
 }
+
+/* Lock background page scrolling strictly while the full-screen video intro is active */
+html.intro-lock,
+body.intro-lock {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.intro-lock {
+  touch-action: none;
+}
