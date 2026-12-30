@@ -78,11 +78,22 @@ describe('Security & RLS schema static checks', () => {
   });
 
   it('hardens RBAC, function grants, and draft storage RLS in 0002_security_hardening.sql', () => {
+    const sql01 = fs.readFileSync(
+      path.join(ROOT, 'supabase/migrations/0001_initial_schema.sql'),
+      'utf8'
+    );
     const sql = fs.readFileSync(
       path.join(ROOT, 'supabase/migrations/0002_security_hardening.sql'),
       'utf8'
     );
+    // Prevent role self-escalation on admin_users: zero client INSERT/UPDATE/DELETE policies
+    expect(sql01).not.toMatch(/on public\.admin_users\s+for\s+(insert|update|delete)/i);
+    expect(sql).not.toMatch(/on public\.admin_users\s+for\s+(insert|update|delete)/i);
+    // Zero destructive DDL
+    expect(sql).not.toMatch(/\b(drop\s+table|truncate|delete\s+from)\b/i);
+    // Revokes anon execution and defines owner-only policies
     expect(sql).toContain('revoke execute on function public.is_active_admin() from anon;');
+    expect(sql).toContain('revoke execute on function public.is_admin_owner() from anon;');
     expect(sql).toContain('create or replace function public.is_admin_owner()');
     expect(sql).toContain('using (public.is_admin_owner());');
     expect(sql).toContain('with check (public.is_admin_owner());');
