@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { z } from 'zod';
 import { jsonResponse, parseJsonBody } from '../../lib/admin-helpers';
 import { checkRateLimit, getClientIp } from '../../lib/rate-limit';
 import { createSupabaseAdminClient } from '../../lib/supabase';
@@ -34,7 +35,7 @@ export const POST: APIRoute = async ({ request }) => {
         saved: false,
         code: 'VALIDATION_ERROR',
         message: parsed.error.issues[0]?.message || 'Please check your form details.',
-        issues: parsed.error.flatten().fieldErrors,
+        issues: z.flattenError(parsed.error).fieldErrors,
       },
       400
     );

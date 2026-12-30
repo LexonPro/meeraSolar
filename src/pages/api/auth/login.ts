@@ -5,7 +5,7 @@ import { checkRateLimit, getClientIp } from '../../../lib/rate-limit';
 import { createSupabaseServerClient, isSupabaseConfigured } from '../../../lib/supabase';
 
 const loginSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address.'),
+  email: z.email('Enter a valid email address.').trim(),
   password: z.string().min(1, 'Enter your password.'),
   next: z.string().optional(),
 });

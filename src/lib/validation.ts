@@ -52,7 +52,7 @@ export const indianPhoneSchema = z
     const normalized = normalizeIndianPhone(val);
     if (!normalized) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Enter a valid 10-digit Indian mobile number (starting with 6–9).',
       });
       return z.NEVER;
@@ -61,9 +61,8 @@ export const indianPhoneSchema = z
   });
 
 export const safeUrlSchema = z
-  .string()
-  .trim()
   .url('Enter a valid URL starting with https:// or http://.')
+  .trim()
   .refine(
     (value) => {
       try {
@@ -218,7 +217,7 @@ export const businessSettingsSchema = z.object({
   phone: z.string().trim().min(10).max(24),
   phoneHref: z.string().trim().regex(/^\+?[0-9]{10,15}$/),
   whatsapp: z.string().trim().regex(/^[0-9]{10,15}$/, 'Use digits only with country code (e.g. 917800559676).'),
-  email: z.string().trim().email().max(160),
+  email: z.email('Enter a valid email address.').trim().max(160),
   hours: z.string().trim().min(4).max(120),
   hoursNote: z.string().trim().max(240),
 });

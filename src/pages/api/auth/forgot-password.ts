@@ -6,7 +6,7 @@ import { getCanonicalBaseUrl } from '../../../lib/seo';
 import { createSupabaseServerClient, isSupabaseConfigured } from '../../../lib/supabase';
 
 const forgotSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address.'),
+  email: z.email('Enter a valid email address.').trim(),
 });
 
 export const POST: APIRoute = async ({ request, cookies }) => {

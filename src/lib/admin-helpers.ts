@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const uuidSchema = z.string().uuid('Invalid record ID.');
+export const uuidSchema = z.uuid('Invalid record ID.');
 
 export type AdminRole = App.AdminSession['role'];
 

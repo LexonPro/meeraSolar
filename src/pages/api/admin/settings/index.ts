@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { z } from 'zod';
 import {
   jsonResponse,
   parseJsonBody,
@@ -63,7 +64,7 @@ export const PATCH: APIRoute = async ({ cookies, request, locals }) => {
     return jsonResponse(
       {
         error: valueCheck.error.issues[0]?.message || 'Invalid settings values.',
-        issues: valueCheck.error.flatten().fieldErrors,
+        issues: z.flattenError(valueCheck.error as z.ZodError<Record<string, unknown>>).fieldErrors,
       },
       400
     );
