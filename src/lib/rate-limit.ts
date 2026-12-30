@@ -10,16 +10,27 @@ interface Bucket {
   timestamps: number[];
 }
 
+const MAX_BUCKETS = 10_000;
 const buckets = new Map<string, Bucket>();
 let lastPruneAt = Date.now();
 
 function pruneOldBuckets(now: number, maxWindowMs: number): void {
-  if (now - lastPruneAt < 60_000) return;
+  if (now - lastPruneAt < 60_000 && buckets.size < MAX_BUCKETS) return;
   lastPruneAt = now;
   for (const [key, bucket] of buckets.entries()) {
     bucket.timestamps = bucket.timestamps.filter((t) => now - t < maxWindowMs);
     if (bucket.timestamps.length === 0) {
       buckets.delete(key);
+    }
+  }
+  // Hard cap against key-flooding memory exhaustion
+  if (buckets.size >= MAX_BUCKETS) {
+    const excess = buckets.size - Math.floor(MAX_BUCKETS * 0.8);
+    let removed = 0;
+    for (const key of buckets.keys()) {
+      buckets.delete(key);
+      removed += 1;
+      if (removed >= excess) break;
     }
   }
 }
@@ -57,13 +68,26 @@ export function checkRateLimit(
   };
 }
 
+function normalizeIpCandidate(raw: string | null): string | null {
+  if (!raw) return null;
+  const candidate = raw.trim().slice(0, 64);
+  if (/^[0-9a-fA-F:.]+$/.test(candidate)) return candidate;
+  return null;
+}
+
 export function getClientIp(request: Request): string {
+  // Prefer Vercel's edge-overwritten header when deployed on Vercel
+  const vercelIp = normalizeIpCandidate(request.headers.get('x-vercel-forwarded-for')?.split(',')[0] ?? null);
+  if (vercelIp) return vercelIp;
+
+  const realIp = normalizeIpCandidate(request.headers.get('x-real-ip'));
+  if (realIp) return realIp;
+
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim();
-    if (first) return first;
+    const parts = forwarded.split(',').map((p) => normalizeIpCandidate(p)).filter((p): p is string => Boolean(p));
+    if (parts.length > 0) return parts[0];
   }
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
+
   return 'unknown';
 }

@@ -5,6 +5,7 @@ import {
   jsonResponse,
   parseJsonBody,
   requireActiveAdmin,
+  requireRole,
   uuidSchema,
 } from '../../../../lib/admin-helpers';
 import { createSupabaseServerClient, getStorageBucketName } from '../../../../lib/supabase';
@@ -12,6 +13,7 @@ import {
   ALLOWED_IMAGE_MIME_TYPES,
   detectImageMime,
   MAX_IMAGE_SIZE_BYTES,
+  stripControlChars,
 } from '../../../../lib/validation';
 
 export const GET: APIRoute = async ({ cookies, request, locals }) => {
@@ -47,7 +49,7 @@ export const POST: APIRoute = async ({ cookies, request, locals }) => {
   }
 
   const file = formData.get('file');
-  const altText = String(formData.get('alt_text') || '').trim();
+  const altText = stripControlChars(String(formData.get('alt_text') || ''), false).trim();
   const projectIdRaw = String(formData.get('project_id') || '').trim();
 
   if (!(file instanceof File)) {
@@ -67,6 +69,14 @@ export const POST: APIRoute = async ({ cookies, request, locals }) => {
   if (projectIdRaw) {
     const pCheck = uuidSchema.safeParse(projectIdRaw);
     if (!pCheck.success) return jsonResponse({ error: 'Invalid project reference.' }, 400);
+    const { data: projectRow, error: projErr } = await supabase
+      .from('projects')
+      .select('id')
+      .eq('id', pCheck.data)
+      .maybeSingle();
+    if (projErr || !projectRow) {
+      return jsonResponse({ error: 'Referenced project does not exist.' }, 400);
+    }
     projectId = pCheck.data;
   }
 
@@ -79,12 +89,15 @@ export const POST: APIRoute = async ({ cookies, request, locals }) => {
     );
   }
 
-  // Re-encode to optimized WebP (strips EXIF metadata + confirms file decodes safely as an image)
+  // Re-encode to optimized WebP (strips EXIF metadata, enforces pixel ceiling against image bombs)
   let optimizedBuffer: Buffer;
   let width: number | null = null;
   let height: number | null = null;
   try {
-    const pipeline = sharp(Buffer.from(rawBuffer), { failOn: 'error' })
+    const pipeline = sharp(Buffer.from(rawBuffer), {
+      failOn: 'error',
+      limitInputPixels: 40_000_000,
+    })
       .rotate()
       .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 84 });
@@ -152,7 +165,7 @@ export const PATCH: APIRoute = async ({ cookies, request, locals }) => {
 
   const updates: Record<string, unknown> = {};
   if (typeof rawBody.alt_text === 'string') {
-    const alt = rawBody.alt_text.trim();
+    const alt = stripControlChars(rawBody.alt_text, false).trim();
     if (alt.length < 2 || alt.length > 240) {
       return jsonResponse({ error: 'Alt text must be between 2 and 240 characters.' }, 400);
     }
@@ -180,17 +193,23 @@ export const PATCH: APIRoute = async ({ cookies, request, locals }) => {
     .select('*')
     .single();
 
-  if (error || !data) return jsonResponse({ error: 'Media item not found.' }, 404);
+  if (error) {
+    if (error.code === '23503') {
+      return jsonResponse({ error: 'Referenced project does not exist.' }, 400);
+    }
+    return jsonResponse({ error: 'Media item not found or update failed.' }, 404);
+  }
+  if (!data) return jsonResponse({ error: 'Media item not found.' }, 404);
   return jsonResponse({ item: data });
 };
 
 export const DELETE: APIRoute = async ({ url, cookies, request, locals }) => {
-  const admin = requireActiveAdmin(locals);
+  const admin = requireRole(locals, ['owner']);
   if (admin instanceof Response) return admin;
 
   let rawId = url.searchParams.get('id');
   if (!rawId) {
-    const body = await parseJsonBody(request);
+    const body = await parseJsonBody(request, 4 * 1024);
     if (body && typeof body.id === 'string') rawId = body.id;
   }
 
@@ -209,10 +228,20 @@ export const DELETE: APIRoute = async ({ url, cookies, request, locals }) => {
   if (!existing) return jsonResponse({ error: 'Media item not found.' }, 404);
 
   const bucket = getStorageBucketName();
-  await supabase.storage.from(bucket).remove([existing.storage_path]);
+  const { error: removeError } = await supabase.storage.from(bucket).remove([existing.storage_path]);
+  if (removeError) {
+    return jsonResponse({ error: 'Failed to remove file from Storage. Metadata retained.' }, 502);
+  }
 
-  const { error } = await supabase.from('media').delete().eq('id', idCheck.data);
+  const { data: deletedRows, error } = await supabase
+    .from('media')
+    .delete()
+    .eq('id', idCheck.data)
+    .select('id');
   if (error) return jsonResponse({ error: 'Failed to delete media metadata.' }, 500);
+  if (!deletedRows || deletedRows.length === 0) {
+    return jsonResponse({ error: 'Media item not found.' }, 404);
+  }
 
   return jsonResponse({ deleted: true, id: idCheck.data });
 };

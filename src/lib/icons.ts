@@ -42,6 +42,9 @@ export const ICON_PATHS: Record<string, string> = {
 };
 
 export function getIconSvg(name: string, className = 'icon', size = 20): string {
-  const paths = ICON_PATHS[name] ?? ICON_PATHS.sun;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="${className}" aria-hidden="true">${paths}</svg>`;
+  const safeKey = Object.hasOwn(ICON_PATHS, name) ? name : 'sun';
+  const paths = ICON_PATHS[safeKey];
+  const safeClass = className.replace(/[^a-zA-Z0-9_\-\s]/g, '').trim() || 'icon';
+  const safeSize = Number.isFinite(size) ? Math.max(8, Math.min(128, Math.round(size))) : 20;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${safeSize}" height="${safeSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="${safeClass}" aria-hidden="true">${paths}</svg>`;
 }

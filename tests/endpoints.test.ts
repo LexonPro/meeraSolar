@@ -71,7 +71,7 @@ describe('Public enquiry API validation & security', () => {
     expect(data.code).toBe('VALIDATION_ERROR');
   });
 
-  it('rejects honeypot spam submissions with 400', async () => {
+  it('rejects honeypot spam submissions with generic 400 (no oracle code)', async () => {
     const res = await enquiryPost({
       request: makeJsonReq(
         'http://localhost/api/enquiries',
@@ -89,7 +89,7 @@ describe('Public enquiry API validation & security', () => {
     expect(res.status).toBe(400);
     const data = await res.json();
     expect(data.saved).toBe(false);
-    expect(data.code).toBe('REJECTED');
+    expect(data.code).toBeUndefined();
   });
 
   it('rejects impossibly fast automated submissions with 400', async () => {

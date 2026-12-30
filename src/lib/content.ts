@@ -76,7 +76,7 @@ export async function getPublishedServices(): Promise<ServiceItem[]> {
       .eq('is_published', true)
       .order('display_order', { ascending: true });
 
-    if (error || !data || data.length === 0) {
+    if (error || !data) {
       return DEFAULT_SERVICES;
     }
     return data as ServiceItem[];
@@ -96,7 +96,7 @@ export async function getPublishedFaqs(): Promise<FaqItem[]> {
       .eq('is_published', true)
       .order('display_order', { ascending: true });
 
-    if (error || !data || data.length === 0) {
+    if (error || !data) {
       return DEFAULT_FAQS;
     }
     return data as FaqItem[];

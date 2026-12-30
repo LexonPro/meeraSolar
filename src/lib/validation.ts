@@ -1,4 +1,35 @@
 import { z } from 'zod';
+import { ICON_PATHS } from './icons';
+
+/**
+ * Strips ASCII control characters (preserving tabs/newlines when allowed) and null bytes.
+ */
+export function stripControlChars(input: string, allowNewlines = true): string {
+  // eslint-disable-next-line no-control-regex
+  const pattern = allowNewlines ? /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g : /[\u0000-\u001F\u007F]/g;
+  return input.replace(pattern, '');
+}
+
+/**
+ * Validates real Gregorian calendar dates strictly in YYYY-MM-DD format
+ * (rejects impossible dates like 2026-02-31 or 2026-13-01).
+ */
+export function isValidIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [yStr, mStr, dStr] = value.split('-');
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const day = Number(dStr);
+  if (!year || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
+const ALLOWED_ICON_NAMES = Object.keys(ICON_PATHS) as [string, ...string[]];
 
 /**
  * Normalizes an Indian mobile number to E.164 (+91XXXXXXXXXX).
@@ -65,40 +96,50 @@ export function toSlug(input: string): string {
 export const enquirySubmissionSchema = z.object({
   name: z
     .string()
-    .trim()
-    .min(2, 'Please enter your full name (at least 2 characters).')
-    .max(120, 'Name must be 120 characters or fewer.'),
+    .transform((v) => stripControlChars(v, false).trim())
+    .pipe(
+      z
+        .string()
+        .min(2, 'Please enter your full name (at least 2 characters).')
+        .max(120, 'Name must be 120 characters or fewer.')
+    ),
   phone: indianPhoneSchema,
   email: z
     .string()
-    .trim()
-    .max(160)
+    .transform((v) => stripControlChars(v, false).trim())
     .optional()
     .transform((v) => (v && v.length > 0 ? v : null))
-    .refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), {
+    .refine((v) => v === null || (v.length <= 160 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)), {
       message: 'Please enter a valid email address.',
     }),
   service_requested: z
     .string()
-    .trim()
-    .min(2, 'Please select a service.')
-    .max(140, 'Service name is too long.'),
+    .transform((v) => stripControlChars(v, false).trim())
+    .pipe(
+      z
+        .string()
+        .min(2, 'Please select a service.')
+        .max(140, 'Service name is too long.')
+    ),
   message: z
     .string()
-    .trim()
-    .min(5, 'Please share a brief note about your requirement (at least 5 characters).')
-    .max(2000, 'Message must be 2000 characters or fewer.'),
+    .transform((v) => stripControlChars(v, true).trim())
+    .pipe(
+      z
+        .string()
+        .min(5, 'Please share a brief note about your requirement (at least 5 characters).')
+        .max(2000, 'Message must be 2000 characters or fewer.')
+    ),
   source_page: z
     .string()
-    .trim()
-    .max(120)
+    .transform((v) => stripControlChars(v, false).trim().slice(0, 120))
     .optional()
     .transform((v) => {
       if (!v) return '/';
-      return v.startsWith('/') ? v.slice(0, 120) : '/';
+      return v.startsWith('/') && !v.startsWith('//') && !v.includes('\\') ? v : '/';
     }),
   // Honeypot — must stay empty for legitimate users
-  botcheck: z.string().optional().default(''),
+  botcheck: z.string().max(200).optional().default(''),
   // Optional client render timestamp for basic bot speed filtering
   form_started_at: z.number().int().positive().optional(),
 });
@@ -107,45 +148,56 @@ export const enquiryStatusSchema = z.enum(['new', 'read', 'replied', 'archived']
 
 export const adminEnquiryUpdateSchema = z.object({
   status: enquiryStatusSchema.optional(),
-  notes: z.string().max(2000).optional(),
+  notes: z
+    .string()
+    .transform((v) => stripControlChars(v, true))
+    .pipe(z.string().max(2000))
+    .optional(),
 });
 
 export const serviceInputSchema = z.object({
-  title: z.string().trim().min(2).max(120),
+  title: z.string().transform((v) => stripControlChars(v, false).trim()).pipe(z.string().min(2).max(120)),
   slug: slugSchema.optional(),
   category: z.enum(['installation', 'system', 'subsidy', 'maintenance']),
-  summary: z.string().trim().min(10).max(300),
-  description: z.string().trim().min(10).max(3000),
-  suitable_for: z.string().trim().min(5).max(600),
-  key_considerations: z.array(z.string().trim().min(2).max(300)).max(12).default([]),
-  icon_name: z.string().trim().max(40).default('sun'),
+  summary: z.string().transform((v) => stripControlChars(v, true).trim()).pipe(z.string().min(10).max(300)),
+  description: z.string().transform((v) => stripControlChars(v, true).trim()).pipe(z.string().min(10).max(3000)),
+  suitable_for: z.string().transform((v) => stripControlChars(v, true).trim()).pipe(z.string().min(5).max(600)),
+  key_considerations: z
+    .array(z.string().transform((v) => stripControlChars(v, false).trim()).pipe(z.string().min(2).max(300)))
+    .max(12)
+    .default([]),
+  icon_name: z.enum(ALLOWED_ICON_NAMES).default('sun'),
   display_order: z.coerce.number().int().min(0).max(10000).default(0),
   is_featured: z.boolean().default(false),
   is_published: z.boolean().default(true),
 });
 
 export const projectInputSchema = z.object({
-  title: z.string().trim().min(3).max(140),
+  title: z.string().transform((v) => stripControlChars(v, false).trim()).pipe(z.string().min(3).max(140)),
   slug: slugSchema.optional(),
-  location: z.string().trim().min(2).max(140),
+  location: z.string().transform((v) => stripControlChars(v, false).trim()).pipe(z.string().min(2).max(140)),
   system_type: z.enum(['on-grid', 'hybrid', 'off-grid', 'commercial', 'maintenance']),
   capacity_kw: z
     .union([z.coerce.number().positive().max(100000), z.literal(''), z.null()])
     .optional()
     .transform((v) => (v === '' || v === undefined ? null : v)),
   completion_date: z
-    .union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal(''), z.null()])
+    .union([
+      z.string().refine(isValidIsoDate, 'Enter a valid calendar date (YYYY-MM-DD).'),
+      z.literal(''),
+      z.null(),
+    ])
     .optional()
     .transform((v) => (v === '' || v === undefined ? null : v)),
-  description: z.string().trim().max(3000).default(''),
+  description: z.string().transform((v) => stripControlChars(v, true).trim()).pipe(z.string().max(3000)).default(''),
   status: z.enum(['draft', 'published']).default('draft'),
   is_featured: z.boolean().default(false),
   display_order: z.coerce.number().int().min(0).max(10000).default(0),
 });
 
 export const faqInputSchema = z.object({
-  question: z.string().trim().min(5).max(260),
-  answer: z.string().trim().min(10).max(2000),
+  question: z.string().transform((v) => stripControlChars(v, false).trim()).pipe(z.string().min(5).max(260)),
+  answer: z.string().transform((v) => stripControlChars(v, true).trim()).pipe(z.string().min(10).max(2000)),
   display_order: z.coerce.number().int().min(0).max(10000).default(0),
   is_published: z.boolean().default(true),
 });
@@ -153,10 +205,10 @@ export const faqInputSchema = z.object({
 export const settingsKeySchema = z.enum(['business', 'homepage', 'about', 'social', 'seo']);
 
 export const businessSettingsSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  shortName: z.string().trim().min(2).max(80),
-  established: z.string().trim().min(4).max(60),
-  establishedIso: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/),
+  name: z.string().transform((v) => stripControlChars(v, false).trim()).pipe(z.string().min(2).max(120)),
+  shortName: z.string().transform((v) => stripControlChars(v, false).trim()).pipe(z.string().min(2).max(80)),
+  established: z.string().transform((v) => stripControlChars(v, false).trim()).pipe(z.string().min(4).max(60)),
+  establishedIso: z.string().trim().refine(isValidIsoDate, 'Enter a valid calendar date (YYYY-MM-DD).'),
   address: z.string().trim().min(10).max(300),
   streetAddress: z.string().trim().min(5).max(200),
   locality: z.string().trim().min(2).max(80),

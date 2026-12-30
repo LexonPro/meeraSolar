@@ -19,7 +19,7 @@ export const POST: APIRoute = async ({ request }) => {
     );
   }
 
-  const rawBody = await parseJsonBody(request);
+  const rawBody = await parseJsonBody(request, 16 * 1024);
   if (!rawBody) {
     return jsonResponse(
       { saved: false, code: 'INVALID_JSON', message: 'Invalid request payload.' },
@@ -42,9 +42,12 @@ export const POST: APIRoute = async ({ request }) => {
 
   const data = parsed.data;
 
-  // Honeypot trap — reject silently without storing
+  // Honeypot trap — reject without storing or tipping off bots with a specific honeypot code
   if (data.botcheck && data.botcheck.length > 0) {
-    return jsonResponse({ saved: false, code: 'REJECTED' }, 400);
+    return jsonResponse(
+      { saved: false, message: 'Unable to submit your enquiry. Please call or WhatsApp us.' },
+      400
+    );
   }
 
   // Basic automated fast-submit filter (< 1.5s from page render)
@@ -56,6 +59,19 @@ export const POST: APIRoute = async ({ request }) => {
         message: 'Submission arrived too quickly. Please review your details and try again.',
       },
       400
+    );
+  }
+
+  const phoneRl = checkRateLimit(`enquiry-phone:${data.phone}`, 4, 15 * 60_000);
+  if (!phoneRl.allowed) {
+    return jsonResponse(
+      {
+        saved: false,
+        code: 'RATE_LIMITED',
+        message: 'Too many enquiries submitted for this number. Please try again shortly.',
+      },
+      429,
+      { 'Retry-After': String(phoneRl.retryAfterSeconds) }
     );
   }
 

@@ -3,6 +3,7 @@ import {
   jsonResponse,
   parseJsonBody,
   requireActiveAdmin,
+  requireRole,
   uuidSchema,
 } from '../../../../lib/admin-helpers';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
@@ -126,12 +127,12 @@ export const PATCH: APIRoute = async ({ cookies, request, locals }) => {
 };
 
 export const DELETE: APIRoute = async ({ url, cookies, request, locals }) => {
-  const admin = requireActiveAdmin(locals);
+  const admin = requireRole(locals, ['owner']);
   if (admin instanceof Response) return admin;
 
   let rawId = url.searchParams.get('id');
   if (!rawId) {
-    const body = await parseJsonBody(request);
+    const body = await parseJsonBody(request, 4 * 1024);
     if (body && typeof body.id === 'string') rawId = body.id;
   }
 
@@ -141,7 +142,14 @@ export const DELETE: APIRoute = async ({ url, cookies, request, locals }) => {
   const supabase = createSupabaseServerClient(cookies, request);
   if (!supabase) return jsonResponse({ error: 'Database unavailable.' }, 503);
 
-  const { error } = await supabase.from('projects').delete().eq('id', idCheck.data);
+  const { data: deletedRows, error } = await supabase
+    .from('projects')
+    .delete()
+    .eq('id', idCheck.data)
+    .select('id');
   if (error) return jsonResponse({ error: 'Failed to delete project.' }, 500);
+  if (!deletedRows || deletedRows.length === 0) {
+    return jsonResponse({ error: 'Project not found.' }, 404);
+  }
   return jsonResponse({ deleted: true, id: idCheck.data });
 };
