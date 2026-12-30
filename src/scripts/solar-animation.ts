@@ -1,259 +1,285 @@
-import { gsap } from 'gsap';
+const SESSION_KEY = 'meera_solar_intro_video_seen';
+const FALLBACK_DURATION_SEC = 10;
+const FADE_OUT_MS = 560;
+const START_TIMEOUT_MS = 4500;
+const MAX_PLAY_TIMEOUT_MS = 13500;
 
-const SESSION_KEY = 'meera_solar_splash_seen';
+export function initVideoIntro(): void {
+  const overlay = document.querySelector<HTMLElement>('[data-video-intro]');
+  const video = document.querySelector<HTMLVideoElement>('[data-video-el]');
+  const skipBtn = document.querySelector<HTMLButtonElement>('[data-video-skip]');
+  const muteBtn = document.querySelector<HTMLButtonElement>('[data-video-mute]');
+  const muteLabel = document.querySelector<HTMLElement>('[data-mute-label]');
+  const mutedIcon = document.querySelector<HTMLElement>('[data-icon-muted]');
+  const unmutedIcon = document.querySelector<HTMLElement>('[data-icon-unmuted]');
+  const progressBar = document.querySelector<HTMLElement>('[data-video-progressbar]');
+  const progressFill = document.querySelector<HTMLElement>('[data-video-progress-fill]');
+  const replayBtn = document.querySelector<HTMLButtonElement>('[data-video-replay]');
 
-function formatINR(value: number): string {
-  return `₹${Math.round(value).toLocaleString('en-IN')}`;
-}
-
-export function initSolarSplash(): void {
-  const splash = document.querySelector<HTMLElement>('[data-solar-splash]');
-  const skipBtn = document.querySelector<HTMLButtonElement>('[data-splash="skip"]');
-  const replayBtn = document.querySelector<HTMLButtonElement>('[data-splash="replay"]');
-  if (!splash) return;
+  if (!overlay || !video) return;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reducedMotion) {
-    splash.hidden = true;
+    overlay.hidden = true;
     if (replayBtn) replayBtn.hidden = true;
     return;
   }
 
-  let alreadySeen = false;
-  try {
-    alreadySeen = window.sessionStorage.getItem(SESSION_KEY) === '1';
-  } catch {
-    alreadySeen = false;
-  }
-
-  let ctx: gsap.Context | null = null;
-  let master: gsap.core.Timeline | null = null;
-  let fanTween: gsap.core.Tween | null = null;
-  let isDismissing = false;
+  let rafId = 0;
+  let exitTimer: number | undefined;
+  let startTimer: number | undefined;
+  let maxTimer: number | undefined;
+  let isExiting = false;
 
   const markSeen = () => {
     try {
       window.sessionStorage.setItem(SESSION_KEY, '1');
     } catch {
-      // ignore private browsing errors
+      // ignore storage errors in restricted browsing modes
     }
   };
 
-  const dismissSplash = (instant = false) => {
-    if (isDismissing) return;
-    isDismissing = true;
-    markSeen();
-    master?.kill();
-    master = null;
-    fanTween?.kill();
-    fanTween = null;
-    gsap.killTweensOf(splash);
+  const hasSeen = (): boolean => {
+    try {
+      return window.sessionStorage.getItem(SESSION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  };
 
-    if (instant) {
-      ctx?.revert();
-      ctx = null;
-      splash.hidden = true;
-      splash.style.opacity = '1';
-      isDismissing = false;
+  const clearTimers = () => {
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    if (exitTimer !== undefined) {
+      window.clearTimeout(exitTimer);
+      exitTimer = undefined;
+    }
+    if (startTimer !== undefined) {
+      window.clearTimeout(startTimer);
+      startTimer = undefined;
+    }
+    if (maxTimer !== undefined) {
+      window.clearTimeout(maxTimer);
+      maxTimer = undefined;
+    }
+  };
+
+  const syncMuteUi = (isMuted: boolean) => {
+    if (!muteBtn) return;
+    muteBtn.setAttribute('aria-pressed', String(!isMuted));
+    muteBtn.setAttribute('aria-label', isMuted ? 'Unmute intro video' : 'Mute intro video');
+    if (muteLabel) muteLabel.textContent = isMuted ? 'Unmute' : 'Mute';
+    if (mutedIcon) mutedIcon.hidden = !isMuted;
+    if (unmutedIcon) unmutedIcon.hidden = isMuted;
+  };
+
+  const updateProgress = () => {
+    const duration =
+      Number.isFinite(video.duration) && video.duration > 0
+        ? video.duration
+        : FALLBACK_DURATION_SEC;
+    const ratio = Math.min(1, Math.max(0, video.currentTime / duration));
+    if (progressFill) {
+      progressFill.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    }
+    if (progressBar) {
+      progressBar.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+    }
+    if (!video.paused && !video.ended && !isExiting) {
+      rafId = window.requestAnimationFrame(updateProgress);
+    } else {
+      rafId = 0;
+    }
+  };
+
+  const closeOverlay = (immediate = false) => {
+    if (isExiting) return;
+    isExiting = true;
+    markSeen();
+    clearTimers();
+
+    video.pause();
+
+    if (immediate) {
+      overlay.classList.remove('is-visible', 'is-exiting');
+      overlay.hidden = true;
+      video.currentTime = 0;
+      isExiting = false;
       return;
     }
 
-    gsap.to(splash, {
-      opacity: 0,
-      duration: 0.55,
-      ease: 'power2.inOut',
-      onComplete: () => {
-        ctx?.revert();
-        ctx = null;
-        splash.hidden = true;
-        splash.style.opacity = '1';
-        isDismissing = false;
-      },
+    overlay.classList.remove('is-visible');
+    overlay.classList.add('is-exiting');
+
+    exitTimer = window.setTimeout(() => {
+      overlay.classList.remove('is-exiting');
+      overlay.hidden = true;
+      if (video.readyState >= 1) {
+        try {
+          video.currentTime = 0;
+        } catch {
+          // ignore if media element is not seekable yet
+        }
+      }
+      if (progressFill) progressFill.style.transform = 'scaleX(0)';
+      if (progressBar) progressBar.setAttribute('aria-valuenow', '0');
+      isExiting = false;
+    }, FADE_OUT_MS);
+  };
+
+  const pickVideoSrc = (): string => {
+    const isMobile = window.matchMedia('(max-width: 767px)').matches;
+    const mobileSrc = video.dataset.srcMobile || '/videos/solar-intro-mobile.mp4';
+    const desktopSrc = video.dataset.srcDesktop || '/videos/solar-intro.mp4';
+    return isMobile ? mobileSrc : desktopSrc;
+  };
+
+  const startIntro = () => {
+    clearTimers();
+    isExiting = false;
+
+    // Reveal overlay BEFORE loading/playing so Chromium/Safari immediately allocate video decode
+    overlay.classList.remove('is-exiting');
+    overlay.hidden = false;
+    window.requestAnimationFrame(() => {
+      overlay.classList.add('is-visible');
     });
-  };
 
-  const playSplash = () => {
-    gsap.killTweensOf(splash);
-    master?.kill();
-    master = null;
-    if (ctx) {
-      ctx.revert();
-      ctx = null;
+    // Always start muted for cross-browser autoplay compliance, no loop
+    video.muted = true;
+    video.defaultMuted = true;
+    video.loop = false;
+    syncMuteUi(true);
+
+    if (progressFill) progressFill.style.transform = 'scaleX(0)';
+    if (progressBar) progressBar.setAttribute('aria-valuenow', '0');
+
+    const desiredSrc = pickVideoSrc();
+    const isSameSrc = video.getAttribute('src') === desiredSrc;
+    if (!isSameSrc) {
+      video.src = desiredSrc;
+    } else if (video.readyState >= 1) {
+      try {
+        video.currentTime = 0;
+      } catch {
+        // ignore seek errors when resetting playback
+      }
     }
-    fanTween?.kill();
-    fanTween = null;
-    isDismissing = false;
 
-    splash.style.opacity = '1';
-    splash.hidden = false;
-
-    ctx = gsap.context(() => {
-      const s1 = splash.querySelector<HTMLElement>('[data-splash-scene="1"]');
-      const s2 = splash.querySelector<HTMLElement>('[data-splash-scene="2"]');
-      const s3 = splash.querySelector<HTMLElement>('[data-splash-scene="3"]');
-      const s4 = splash.querySelector<HTMLElement>('[data-splash-scene="4"]');
-
-      const img1 = splash.querySelector<HTMLElement>('[data-splash="img-1"]');
-      const img2 = splash.querySelector<HTMLElement>('[data-splash="img-2"]');
-      const img3 = splash.querySelector<HTMLElement>('[data-splash="img-3"]');
-      const img4 = splash.querySelector<HTMLElement>('[data-splash="img-4"]');
-
-      const sunriseGlow = splash.querySelector<HTMLElement>('[data-splash="sunrise-glow"]');
-      const panelSheen = splash.querySelector<HTMLElement>('[data-splash="panel-sheen"]');
-      const invLeds = splash.querySelectorAll<SVGElement>('[data-splash="inv-led"]');
-      const conduitPulses = splash.querySelectorAll<SVGElement>('[data-splash="conduit-pulse"]');
-      const meter = splash.querySelector<HTMLElement>('[data-splash="meter"]');
-      const meterVal = splash.querySelector<HTMLElement>('[data-splash="meter-value"]');
-      const meterBar = splash.querySelector<HTMLElement>('[data-splash="meter-bar"]');
-      const homeDims = splash.querySelectorAll<SVGElement>('[data-splash="home-dim"]');
-      const winLights = splash.querySelectorAll<SVGElement>('[data-splash="win-lights"]');
-      const fanWraps = splash.querySelectorAll<SVGElement>('[data-splash="fan-wrap"]');
-      const fanBlades = splash.querySelectorAll<SVGElement>('[data-splash="fan-blades"]');
-      const progress = splash.querySelector<HTMLElement>('[data-splash="progress"]');
-
-      if (!s1 || !s2 || !s3 || !s4) {
-        dismissSplash(true);
-        return;
+    // If media fails to start playing in time, fall back cleanly to the homepage
+    startTimer = window.setTimeout(() => {
+      if (video.paused && video.readyState < 2 && !isExiting) {
+        closeOverlay(false);
       }
+    }, START_TIMEOUT_MS);
 
-      const counter = { val: 3200 };
-
-      // Initial clean pre-dawn state
-      gsap.set(s1, { opacity: 1 });
-      gsap.set(s2, { opacity: 0 });
-      gsap.set(s3, { opacity: 0 });
-      gsap.set(s4, { opacity: 0 });
-      if (img1) gsap.set(img1, { scale: 1.09, yPercent: 1.2 });
-      if (img2) gsap.set(img2, { scale: 1.13, xPercent: -1.8 });
-      if (img3) gsap.set(img3, { scale: 1.06 });
-      if (img4) gsap.set(img4, { scale: 1.08 });
-      if (sunriseGlow) gsap.set(sunriseGlow, { opacity: 0 });
-      if (panelSheen) gsap.set(panelSheen, { xPercent: -35, opacity: 0 });
-      gsap.set(invLeds, { opacity: 0 });
-      gsap.set(conduitPulses, { opacity: 0, strokeDashoffset: 0 });
-      if (meter) gsap.set(meter, { opacity: 0, y: 16 });
-      if (meterVal) meterVal.textContent = formatINR(3200);
-      if (meterBar) gsap.set(meterBar, { scaleX: 1 });
-      gsap.set(homeDims, { opacity: 0.42 });
-      gsap.set(winLights, { opacity: 0 });
-      gsap.set(fanWraps, { opacity: 0 });
-      if (progress) gsap.set(progress, { scaleX: 0 });
-
-      master = gsap.timeline({
-        defaults: { ease: 'power2.out' },
-        onComplete: () => dismissSplash(false),
-      });
-
-      // Continuous hairline progress (9.0s total before smooth fade into page)
-      if (progress) {
-        master.to(progress, { scaleX: 1, duration: 9.0, ease: 'none' }, 0);
+    // Defensive cap so users can never remain stuck if `ended` never fires
+    maxTimer = window.setTimeout(() => {
+      if (!overlay.hidden && !isExiting) {
+        closeOverlay(false);
       }
+    }, MAX_PLAY_TIMEOUT_MS);
 
-      // ---- 1. Pre-dawn house & sunrise glow (0.0s -> 2.3s) ----
-      if (img1) master.to(img1, { scale: 1.0, yPercent: 0, duration: 2.5, ease: 'power1.out' }, 0);
-      if (sunriseGlow) {
-        master.to(sunriseGlow, { opacity: 1, duration: 1.85, ease: 'power1.inOut' }, 0.35);
-      }
-
-      // ---- 2. Rooftop solar panels generate power (1.9s -> 4.1s) ----
-      master.to(s2, { opacity: 1, duration: 0.65, ease: 'power2.inOut' }, 1.9);
-      if (img2) {
-        master.to(img2, { scale: 1.01, xPercent: 1.2, duration: 2.4, ease: 'power1.out' }, 1.9);
-      }
-      if (panelSheen) {
-        master
-          .fromTo(
-            panelSheen,
-            { xPercent: -35, opacity: 0 },
-            { xPercent: 320, opacity: 0.9, duration: 1.55, ease: 'power2.inOut' },
-            2.25
-          )
-          .to(panelSheen, { opacity: 0, duration: 0.25 }, 3.6);
-      }
-
-      // ---- 3. Inverter pulses & meter electricity bill reduces ₹3,200 -> ₹300 (3.7s -> 6.3s) ----
-      master.to(s3, { opacity: 1, duration: 0.65, ease: 'power2.inOut' }, 3.7);
-      if (img3) master.to(img3, { scale: 1.0, duration: 2.5, ease: 'power1.out' }, 3.7);
-      master
-        .to(invLeds, { opacity: 0.95, duration: 0.35 }, 4.05)
-        .to(conduitPulses, { opacity: 0.9, duration: 0.35 }, 4.1)
-        .to(
-          conduitPulses,
-          { strokeDashoffset: -180, duration: 2.1, ease: 'none' },
-          4.1
-        );
-      if (meter) {
-        master.to(meter, { opacity: 1, y: 0, duration: 0.45 }, 4.05);
-      }
-      master.to(
-        counter,
-        {
-          val: 300,
-          duration: 1.65,
-          ease: 'power2.inOut',
-          onUpdate: () => {
-            if (meterVal) meterVal.textContent = formatINR(counter.val);
-          },
-        },
-        4.35
-      );
-      if (meterBar) {
-        master.to(meterBar, { scaleX: 0.094, duration: 1.65, ease: 'power2.inOut' }, 4.35);
-      }
-
-      // ---- 4. Real house lights brighten & ceiling fan spins inside window (5.9s -> 9.0s) ----
-      master.to(s4, { opacity: 1, duration: 0.75, ease: 'power2.inOut' }, 5.9);
-      if (img4) master.to(img4, { scale: 1.0, duration: 3.1, ease: 'power2.out' }, 5.9);
-      master
-        .to(homeDims, { opacity: 0, duration: 1.4, ease: 'power1.inOut' }, 6.15)
-        .to(winLights, { opacity: 0.92, duration: 0.9, ease: 'power2.out' }, 6.45)
-        .to(fanWraps, { opacity: 1, duration: 0.55 }, 6.55)
-        .add(() => {
-          fanTween = gsap.to(fanBlades, {
-            rotation: 360,
-            duration: 0.95,
-            ease: 'none',
-            repeat: -1,
-            svgOrigin: '0 0',
+    const triggerPlay = () => {
+      if (isExiting || overlay.hidden) return;
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            if (isExiting || overlay.hidden) {
+              video.pause();
+              return;
+            }
+            if (startTimer !== undefined) {
+              window.clearTimeout(startTimer);
+              startTimer = undefined;
+            }
+            if (!rafId && !isExiting) {
+              rafId = window.requestAnimationFrame(updateProgress);
+            }
+          })
+          .catch(() => {
+            // Autoplay blocked or playback unsupported -> cleanly reveal homepage
+            closeOverlay(false);
           });
-        }, 6.55);
-    }, splash);
+      } else if (!rafId) {
+        rafId = window.requestAnimationFrame(updateProgress);
+      }
+    };
+
+    // Wait one tick when attaching a fresh src after overlay reveal so browsers decode reliably
+    if (!isSameSrc) {
+      window.requestAnimationFrame(triggerPlay);
+    } else {
+      triggerPlay();
+    }
   };
 
-  // Play automatically once per session
-  if (!alreadySeen) {
-    try {
-      playSplash();
-    } catch {
-      dismissSplash(true);
+  const onMuteToggle = () => {
+    const nextMuted = !video.muted;
+    video.muted = nextMuted;
+    if (!nextMuted) {
+      video.volume = 1;
+      // Ensure playback continues after manual user gesture to unmute
+      if (video.paused && !video.ended) {
+        video.play().catch(() => {});
+      }
     }
-  }
+    syncMuteUi(nextMuted);
+  };
 
-  const onSkip = () => dismissSplash(false);
+  const onSkip = () => closeOverlay(false);
+  const onEnded = () => {
+    if (progressFill) progressFill.style.transform = 'scaleX(1)';
+    if (progressBar) progressBar.setAttribute('aria-valuenow', '100');
+    closeOverlay(false);
+  };
+  const onError = () => closeOverlay(false);
+  const onPlaying = () => {
+    if (startTimer !== undefined) {
+      window.clearTimeout(startTimer);
+      startTimer = undefined;
+    }
+    if (!rafId && !isExiting) {
+      rafId = window.requestAnimationFrame(updateProgress);
+    }
+  };
   const onReplay = () => {
     window.scrollTo({ top: 0, behavior: 'auto' });
-    try {
-      playSplash();
-    } catch {
-      dismissSplash(true);
-    }
+    startIntro();
   };
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && !splash.hidden) {
-      dismissSplash(false);
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !overlay.hidden && !isExiting) {
+      closeOverlay(false);
     }
   };
 
   skipBtn?.addEventListener('click', onSkip);
+  muteBtn?.addEventListener('click', onMuteToggle);
   replayBtn?.addEventListener('click', onReplay);
+  video.addEventListener('ended', onEnded);
+  video.addEventListener('error', onError);
+  video.addEventListener('playing', onPlaying);
+  video.addEventListener('timeupdate', updateProgress);
   document.addEventListener('keydown', onKeyDown);
 
+  // Only load and autoplay the MP4 once per browser session
+  if (!hasSeen()) {
+    startIntro();
+  }
+
   const cleanup = () => {
+    clearTimers();
     skipBtn?.removeEventListener('click', onSkip);
+    muteBtn?.removeEventListener('click', onMuteToggle);
     replayBtn?.removeEventListener('click', onReplay);
+    video.removeEventListener('ended', onEnded);
+    video.removeEventListener('error', onError);
+    video.removeEventListener('playing', onPlaying);
+    video.removeEventListener('timeupdate', updateProgress);
     document.removeEventListener('keydown', onKeyDown);
-    fanTween?.kill();
-    ctx?.revert();
   };
 
   window.addEventListener('pagehide', cleanup, { once: true });
