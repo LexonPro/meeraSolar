@@ -156,4 +156,33 @@ describe('Admin APIs reject unauthenticated requests (defense-in-depth)', () => 
       expect(res.status).toBe(401);
     }
   });
+
+  it('returns 403 on owner-only actions when locals.admin has non-owner role', async () => {
+    const editorLocals = {
+      admin: {
+        userId: '00000000-0000-4000-8000-000000000001',
+        email: 'editor@example.com',
+        fullName: 'Editor Admin',
+        role: 'admin' as const,
+      },
+    };
+    const req = new Request('http://localhost/api/admin/enquiries?id=00000000-0000-4000-8000-000000000002', {
+      method: 'DELETE',
+    });
+    const resSettings = await adminSettingsPatch({ locals: editorLocals, request: req } as never);
+    const resEnqDel = await adminEnqDelete({
+      locals: editorLocals,
+      request: req,
+      url: new URL(req.url),
+    } as never);
+    const resPrjDel = await adminPrjDelete({
+      locals: editorLocals,
+      request: req,
+      url: new URL(req.url),
+    } as never);
+
+    expect(resSettings.status).toBe(403);
+    expect(resEnqDel.status).toBe(403);
+    expect(resPrjDel.status).toBe(403);
+  });
 });

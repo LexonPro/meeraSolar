@@ -3,14 +3,19 @@ import {
   detectImageMime,
   enquirySubmissionSchema,
   escapeCsvCell,
+  isValidIsoDate,
   normalizeIndianPhone,
   safeUrlSchema,
+  serviceInputSchema,
+  stripControlChars,
   toSlug,
 } from '../src/lib/validation';
 import {
+  isSameOriginRequest,
   sanitizePostgrestSearch,
   sanitizeSafeAdminRedirect,
 } from '../src/lib/admin-helpers';
+import { getIconSvg } from '../src/lib/icons';
 import { checkRateLimit } from '../src/lib/rate-limit';
 
 describe('Indian phone normalization', () => {
@@ -138,5 +143,46 @@ describe('admin helpers & rate limiting', () => {
     const blocked = checkRateLimit(key, 2, 10_000);
     expect(blocked.allowed).toBe(false);
     expect(blocked.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rejects cross-origin state-changing requests via isSameOriginRequest', () => {
+    const same = new Request('https://meerasolar.in/api/admin/settings', {
+      method: 'PATCH',
+      headers: { Origin: 'https://meerasolar.in', 'Sec-Fetch-Site': 'same-origin' },
+    });
+    const crossOrigin = new Request('https://meerasolar.in/api/admin/settings', {
+      method: 'PATCH',
+      headers: { Origin: 'https://attacker.example', 'Sec-Fetch-Site': 'cross-site' },
+    });
+    const cookieNoHeaders = new Request('https://meerasolar.in/api/admin/enquiries?id=1', {
+      method: 'DELETE',
+      headers: { Cookie: 'sb-token=abc' },
+    });
+    expect(isSameOriginRequest(same, 'https://meerasolar.in', 'https://meerasolar.in')).toBe(true);
+    expect(isSameOriginRequest(crossOrigin, 'https://meerasolar.in', 'https://meerasolar.in')).toBe(false);
+    expect(isSameOriginRequest(cookieNoHeaders, 'https://meerasolar.in', 'https://meerasolar.in')).toBe(false);
+  });
+
+  it('validates real ISO calendar dates and strips unsafe control characters', () => {
+    expect(isValidIsoDate('2025-06-24')).toBe(true);
+    expect(isValidIsoDate('2026-02-31')).toBe(false);
+    expect(isValidIsoDate('2026-13-01')).toBe(false);
+    expect(stripControlChars('Hello\u0000\u0007World\nLine2', true)).toBe('HelloWorld\nLine2');
+  });
+
+  it('blocks prototype lookup in getIconSvg and non-allowlisted icon_name values', () => {
+    const svg = getIconSvg('toString', 'icon" onclick="alert(1)', 20);
+    expect(svg).not.toContain('native code');
+    expect(svg).not.toContain('onclick="');
+    expect(
+      serviceInputSchema.safeParse({
+        title: 'Valid Service',
+        category: 'installation',
+        summary: 'Valid summary text here.',
+        description: 'Valid description text here.',
+        suitable_for: 'Homeowners',
+        icon_name: 'constructor',
+      }).success
+    ).toBe(false);
   });
 });

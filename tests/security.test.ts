@@ -76,4 +76,33 @@ describe('Security & RLS schema static checks', () => {
       expect(content).not.toMatch(/\.innerHTML\s*=/);
     }
   });
+
+  it('hardens RBAC, function grants, and draft storage RLS in 0002_security_hardening.sql', () => {
+    const sql = fs.readFileSync(
+      path.join(ROOT, 'supabase/migrations/0002_security_hardening.sql'),
+      'utf8'
+    );
+    expect(sql).toContain('revoke execute on function public.is_active_admin() from anon;');
+    expect(sql).toContain('create or replace function public.is_admin_owner()');
+    expect(sql).toContain('using (public.is_admin_owner());');
+    expect(sql).toContain('with check (public.is_admin_owner());');
+    expect(sql).toContain("p.status = 'published'");
+  });
+
+  it('never exposes internal env var names in unauthenticated /admin/login HTML', () => {
+    const loginPage = fs.readFileSync(path.join(ROOT, 'src/pages/admin/login.astro'), 'utf8');
+    expect(loginPage).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
+    expect(loginPage).not.toContain('PUBLIC_SUPABASE_ANON_KEY');
+    expect(loginPage).not.toContain('PUBLIC_SUPABASE_URL');
+  });
+
+  it('never emits wildcard CORS headers anywhere in src/ or vercel.json', () => {
+    const middleware = fs.readFileSync(path.join(ROOT, 'src/middleware.ts'), 'utf8');
+    const vercel = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
+    expect(middleware).not.toMatch(/Access-Control-Allow-Origin/i);
+    expect(vercel).not.toMatch(/Access-Control-Allow-Origin/i);
+    expect(middleware).toContain('Content-Security-Policy');
+    expect(middleware).toContain('Cross-Origin-Opener-Policy');
+    expect(middleware).toContain('Cross-Origin-Resource-Policy');
+  });
 });

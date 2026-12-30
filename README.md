@@ -12,10 +12,10 @@ Production-oriented website and secure admin dashboard for **Meera Enterprises (
 
 ## 1. Architecture Overview
 
-- **Framework:** Astro 5 (`output: 'server'`) with strict TypeScript and `@astrojs/vercel`
+- **Framework:** Astro 7 (`output: 'server'`) with strict TypeScript and `@astrojs/vercel`
 - **Package Manager:** `pnpm`
 - **Public Rendering:** Option A — Edge-cached SSR (`Cache-Control: public, max-age=0, s-maxage=60, stale-while-revalidate=300`) backed by Supabase PostgreSQL, with automatic verified static fallback (`src/lib/defaults.ts`) when Supabase environment variables are absent or unreachable.
-- **Animation:** Custom inline SVG compositions (desktop `1440×810` + mobile portrait `430×780`) driven by a single ~8s GSAP master timeline (`src/components/SolarIntro.astro`, `src/scripts/solar-animation.ts`) with Skip/Replay controls, `sessionStorage` play-once, `prefers-reduced-motion` static final frame, and no-JS static fallback.
+- **Intro Experience:** Full-screen, responsive 10-second MP4 video intro (`src/components/SolarIntro.astro`, `src/scripts/solar-animation.ts`) using three H.264 encodes (desktop, mobile landscape, 9:16 portrait), muted autoplay, unmute/skip/replay controls, `sessionStorage` play-once, `prefers-reduced-motion` support, and permanent static hero fallback.
 - **Public Enquiry Pipeline:** Explicit dual-step submission:
   1. Email notification via **Web3Forms** (`PUBLIC_WEB3FORMS_ACCESS_KEY`)
   2. Validated database insert via `POST /api/enquiries` into **Supabase PostgreSQL** (`enquiries`)
@@ -79,16 +79,18 @@ Configure these in `.env` locally and in **Vercel → Project Settings → Envir
 ## 5. Supabase Database, Storage & Auth Setup
 
 1. Create a new Supabase project.
-2. Open **SQL Editor** and run `supabase/migrations/0001_initial_schema.sql`.
-   - Creates `admin_users`, `enquiries`, `services`, `projects`, `media`, `faqs`, `site_settings`.
-   - Enables RLS on **all** tables with `public.is_active_admin()`.
-   - Creates the `project-media` Storage bucket (5 MB cap, JPEG/PNG/WebP/AVIF only) with public read and active-admin write/delete policies.
+2. Open **SQL Editor** and run `supabase/migrations/0001_initial_schema.sql`, followed by `supabase/migrations/0002_security_hardening.sql`.
+   - `0001_initial_schema.sql` creates `admin_users`, `enquiries`, `services`, `projects`, `media`, `faqs`, `site_settings`, enables RLS on **all** tables, and sets up the `project-media` Storage bucket (5 MB cap, JPEG/PNG/WebP/AVIF only).
+   - `0002_security_hardening.sql` adds `public.is_admin_owner()`, revokes `anon` execute on `is_active_admin()` / `is_admin_owner()`, restricts permanent deletes and `site_settings` mutations to `owner`, and restricts `storage.objects` listing to published project media only.
 3. Run `supabase/seed.sql` to load verified business info, 12 services, and 8 factual FAQs (zero fake projects, reviews, or ratings).
 4. In **Authentication → Providers → Email**:
    - Disable **Enable Sign Ups** (no public administrator registration).
+   - Note: Passwords are stored and hashed exclusively by Supabase Auth (bcrypt), never by application code.
 5. In **Authentication → URL Configuration**:
    - Set **Site URL** to `https://meerasolar.in`.
    - Add Redirect URL: `https://meerasolar.in/admin/reset-password` (and `http://localhost:4321/admin/reset-password` for local testing).
+
+> **Hygiene:** After bootstrapping your first `owner` account, remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from local `.env` (and never add them to Vercel). Keep local `.env` restricted (`chmod 600 .env`).
 
 ### Creating the First Administrator
 
@@ -143,21 +145,26 @@ values ('<AUTH_USER_UUID>', 'your-admin@example.com', 'Owner Name', 'owner', tru
 
 ---
 
-## 8. Security Notes
+## 8. Security Notes & RBAC Matrix
 
-- `security.checkOrigin: true` in Astro 5 enforces same-origin CSRF checks for mutations.
-- No `SUPABASE_SERVICE_ROLE_KEY` or admin secrets exist in client-side bundles.
-- Admin dashboard scripts render untrusted database text with `textContent` / DOM builders (no `innerHTML`).
-- CSV exports neutralize formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`).
-- Uploaded images undergo MIME check, magic-byte sniffing, and `sharp` re-encoding to WebP before Storage upload.
-- In-memory rate limiting in `src/lib/rate-limit.ts` is scoped per warm serverless instance. For production distributed brute-force protection, pair with Supabase Auth rate limits and **Vercel Firewall** rules.
-- Verify Supabase RLS independently after applying `0001_initial_schema.sql` using an anonymous key client (ensure `enquiries` and `admin_users` return empty/denied).
+- **Roles (`public.admin_users.role`):**
+  - `admin` (editor): View overview, view/search/update/archive enquiries, export CSV, create/edit/publish/unpublish services, projects, FAQs, upload/edit media, update **own** password.
+  - `owner` (super-admin): Everything `admin` can do, **plus** modifying global `site_settings` and permanently deleting enquiries, services, projects, FAQs, or media (enforced in both API routes and PostgreSQL RLS via `0002_security_hardening.sql`).
+- **Passwords:** Handled exclusively by Supabase Auth (bcrypt). Application enforces min 12 chars, max 128, non-whitespace, and rejects common weak/repeated passwords.
+- **CSRF & CORS:** Astro `security.checkOrigin: true` plus explicit `Origin`/`Referer`/`Sec-Fetch-Site` enforcement in `src/middleware.ts` for ALL non-safe `/api/*` requests (including `application/json` and bodyless `DELETE`). No wildcard CORS headers are emitted.
+- **Security Headers & Debug Mode:** Scoped `Content-Security-Policy` (public, admin, API), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `Referrer-Policy`, `Permissions-Policy`, `X-Robots-Tag: noindex, nofollow, noarchive` on admin/API, and `devToolbar: { enabled: false }`.
+- **Secrets & XSS:** No `SUPABASE_SERVICE_ROLE_KEY` or admin secrets exist in client-side bundles or Git history; `/admin/login` never prints internal env var names. Admin scripts render DB text via `textContent`; `getIconSvg()` checks `Object.hasOwn()` and `validation.ts` allowlists icon names and real ISO calendar dates; CSV exports neutralize formula prefixes.
+- **Uploads:** MIME check, magic-byte sniffing, `sharp` re-encoding to WebP with `limitInputPixels: 40_000_000` (strips EXIF metadata), project existence check before upload, and checked `storage.remove()` error before metadata deletion.
+- **Draft Media Storage Note:** `0002_security_hardening.sql` prevents anonymous *listing* of draft/unlinked Storage object names. Because Supabase serves `public=true` bucket URLs without evaluating SELECT RLS on direct UUID fetches, switch `project-media` to `public=false` with signed URLs if draft media confidentiality by URL is required.
+- **Rate Limiting:** Bounded in-memory rate limiting (`max 10_000` buckets, preferring `x-vercel-forwarded-for`) covers enquiries (IP + phone), login (IP + IP/email), forgot-password, update-password, and admin mutations. Because serverless memory is per-instance, pair with Supabase Auth rate limits and **Vercel Firewall** rules in production.
+- Verify Supabase RLS independently after applying `0001_initial_schema.sql` and `0002_security_hardening.sql` using an anonymous key client (ensure `enquiries` and `admin_users` return empty/denied).
 
 ---
 
 ## 9. Troubleshooting
 
-- **`Supabase not configured yet` banner on `/admin/login`:** Add `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to `.env` (or Vercel) and restart/redeploy.
+- **`Sign-in is temporarily unavailable` banner on `/admin/login`:** Add `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to `.env` (or Vercel) and restart/redeploy.
 - **Public enquiry form reports email not configured:** Set `PUBLIC_WEB3FORMS_ACCESS_KEY` to a real Web3Forms access key.
 - **`403` on admin login:** User exists in Supabase Auth but is missing or inactive (`is_active = false`) in `public.admin_users`. Run `pnpm create-admin` or update `public.admin_users`.
-- **Upload fails on valid image:** Confirm the file is under 5 MB, is a real JPEG/PNG/WebP/AVIF (not renamed SVG/HTML), and that the `project-media` bucket exists with the admin insert policy from `0001_initial_schema.sql`.
+- **`403` on settings save or permanent delete:** Those actions require `role = 'owner'`. `admin` editor accounts can still edit/unpublish CMS content and archive enquiries.
+- **Upload fails on valid image:** Confirm the file is under 5 MB, under 40 MP, is a real JPEG/PNG/WebP/AVIF (not renamed SVG/HTML), and that the `project-media` bucket exists with the admin insert policy from `0001_initial_schema.sql`.
