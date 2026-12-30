@@ -5,9 +5,9 @@ import { checkRateLimit, getClientIp } from '../../../lib/rate-limit';
 import { createSupabaseServerClient, isSupabaseConfigured } from '../../../lib/supabase';
 
 const loginSchema = z.object({
-  email: z.email('Enter a valid email address.').trim(),
-  password: z.string().min(1, 'Enter your password.'),
-  next: z.string().optional(),
+  email: z.email('Enter a valid email address.').trim().max(160),
+  password: z.string().min(1, 'Enter your password.').max(128, 'Password is too long.'),
+  next: z.string().max(240).optional(),
 });
 
 export const POST: APIRoute = async ({ request, cookies }) => {

@@ -13,6 +13,7 @@ import { DELETE as adminPrjDelete } from '../src/pages/api/admin/projects/index'
 import { PATCH as adminSettingsPatch } from '../src/pages/api/admin/settings/index';
 import { POST as adminMediaPost } from '../src/pages/api/admin/media/index';
 import { POST as updatePwPost } from '../src/pages/api/auth/update-password';
+import { POST as loginPost } from '../src/pages/api/auth/login';
 
 const makeJsonReq = (url: string, method: string, body: unknown, ip = '203.0.113.10') =>
   new Request(url, {
@@ -184,5 +185,39 @@ describe('Admin APIs reject unauthenticated requests (defense-in-depth)', () => 
     expect(resSettings.status).toBe(403);
     expect(resEnqDel.status).toBe(403);
     expect(resPrjDel.status).toBe(403);
+  });
+
+  it('rejects weak/short passwords on update-password and unconfigured/oversized logins', async () => {
+    const adminLocals = {
+      admin: {
+        userId: '00000000-0000-4000-8000-000000000003',
+        email: 'owner@example.com',
+        fullName: 'Owner',
+        role: 'owner' as const,
+      },
+    };
+    const weakPwRes = await updatePwPost({
+      locals: adminLocals,
+      request: makeJsonReq('https://meera-solar.vercel.app/api/auth/update-password', 'POST', {
+        password: 'short',
+      }),
+    } as never);
+    expect(weakPwRes.status).toBe(400);
+
+    const commonPwRes = await updatePwPost({
+      locals: adminLocals,
+      request: makeJsonReq('https://meera-solar.vercel.app/api/auth/update-password', 'POST', {
+        password: 'password1234',
+      }),
+    } as never);
+    expect(commonPwRes.status).toBe(400);
+
+    const uncfgLoginRes = await loginPost({
+      request: makeJsonReq('https://meera-solar.vercel.app/api/auth/login', 'POST', {
+        email: 'test@example.com',
+        password: 'x'.repeat(200),
+      }),
+    } as never);
+    expect([400, 503]).toContain(uncfgLoginRes.status);
   });
 });
