@@ -15,19 +15,18 @@
     "create-admin": "node scripts/create-admin.mjs"
   },
   "dependencies": {
-    "@astrojs/vercel": "^8.2.0",
+    "@astrojs/vercel": "^12.0.3",
     "@fontsource-variable/manrope": "^5.2.5",
-    "@supabase/ssr": "^0.6.1",
-    "@supabase/supabase-js": "^2.49.1",
-    "astro": "^5.10.0",
-    "gsap": "^3.13.0",
-    "sharp": "^0.34.2",
-    "zod": "^3.25.0"
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.121.0",
+    "astro": "^7.5.5",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.4",
+    "@astrojs/check": "^0.9.12",
     "@types/node": "^22.15.0",
     "typescript": "^5.8.3",
-    "vitest": "^3.2.0"
+    "vitest": "^5.1.2"
   }
 }
