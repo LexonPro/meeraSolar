@@ -72,12 +72,24 @@ export function initVideoIntro(): void {
   const lockBackgroundScroll = () => {
     document.documentElement.classList.add('intro-lock');
     document.body.classList.add('intro-lock');
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
   };
 
   const unlockBackgroundScroll = () => {
     document.documentElement.classList.remove('intro-lock');
     document.body.classList.remove('intro-lock');
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
   };
+
+  const preventBackgroundScroll = (event: Event) => {
+    if (!overlay.hidden) {
+      event.preventDefault();
+    }
+  };
+
+  const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
   const getViewportSize = () => ({
     width: window.innerWidth || document.documentElement.clientWidth || 1280,
@@ -386,8 +398,15 @@ export function initVideoIntro(): void {
     startIntro();
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && !overlay.hidden && !isExiting) {
+    if (overlay.hidden) return;
+    if (event.key === 'Escape' && !isExiting) {
       closeOverlay(false);
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    const isButton = target?.tagName === 'BUTTON';
+    if (SCROLL_KEYS.has(event.key) && !(event.key === ' ' && isButton)) {
+      event.preventDefault();
     }
   };
 
@@ -399,6 +418,8 @@ export function initVideoIntro(): void {
   video.addEventListener('playing', onPlaying);
   video.addEventListener('timeupdate', updateProgress);
   document.addEventListener('keydown', onKeyDown);
+  window.addEventListener('wheel', preventBackgroundScroll, { passive: false });
+  overlay.addEventListener('touchmove', preventBackgroundScroll, { passive: false });
   window.addEventListener('resize', onResizeDebounced);
   window.addEventListener('orientationchange', onResizeDebounced);
 
@@ -419,6 +440,8 @@ export function initVideoIntro(): void {
     video.removeEventListener('playing', onPlaying);
     video.removeEventListener('timeupdate', updateProgress);
     document.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('wheel', preventBackgroundScroll);
+    overlay.removeEventListener('touchmove', preventBackgroundScroll);
     window.removeEventListener('resize', onResizeDebounced);
     window.removeEventListener('orientationchange', onResizeDebounced);
   };
