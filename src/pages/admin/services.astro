@@ -1,11 +1,12 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
+const isOwner = Astro.locals.admin?.role === 'owner';
 ---
 
 <AdminLayout title="Services">
   <div id="svc-feedback" class="alert feedback-banner" hidden role="status"></div>
 
-  <div class="panel">
+  <div class="panel" data-is-owner={isOwner ? 'true' : 'false'}>
     <div class="panel__header">
       <h2>Manage Services</h2>
       <button type="button" class="btn btn--primary btn--sm" id="svc-add-btn">Add service</button>
@@ -134,6 +135,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   }
 
   const tbody = document.getElementById('svc-tbody') as HTMLTableSectionElement;
+  const isOwner = document.querySelector<HTMLElement>('[data-is-owner]')?.dataset.isOwner === 'true';
   const feedback = document.getElementById('svc-feedback') as HTMLElement;
   const addBtn = document.getElementById('svc-add-btn') as HTMLButtonElement;
   const dialog = document.getElementById('svc-dialog') as HTMLDialogElement;
@@ -238,29 +240,38 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
         toggleBtn.className = 'btn btn--outline btn--sm';
         toggleBtn.textContent = s.is_published ? 'Unpublish' : 'Publish';
         toggleBtn.addEventListener('click', async () => {
-          const r = await fetch('/api/admin/services', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: s.id, is_published: !s.is_published }),
+          toggleBtn.disabled = true;
+          try {
+            const r = await fetch('/api/admin/services', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: s.id, is_published: !s.is_published }),
+            });
+            if (r.ok) {
+              showMsg('success', `Service "${s.title}" updated.`);
+              await loadServices();
+            } else showMsg('error', 'Failed to update visibility.');
+          } catch {
+            showMsg('error', 'Network error while updating visibility.');
+          } finally {
+            toggleBtn.disabled = false;
+          }
+        });
+
+        wrap.append(editBtn, toggleBtn);
+        if (isOwner) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn--outline btn--sm';
+          delBtn.style.color = '#8b2620';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', () => {
+            pendingDeleteId = s.id;
+            delText.textContent = `Delete service "${s.title}" permanently?`;
+            delDialog.showModal();
           });
-          if (r.ok) {
-            showMsg('success', `Service "${s.title}" updated.`);
-            loadServices();
-          } else showMsg('error', 'Failed to update visibility.');
-        });
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn btn--outline btn--sm';
-        delBtn.style.color = '#8b2620';
-        delBtn.textContent = 'Delete';
-        delBtn.addEventListener('click', () => {
-          pendingDeleteId = s.id;
-          delText.textContent = `Delete service "${s.title}" permanently?`;
-          delDialog.showModal();
-        });
-
-        wrap.append(editBtn, toggleBtn, delBtn);
+          wrap.appendChild(delBtn);
+        }
         tdAct.appendChild(wrap);
         tr.append(tdOrd, tdTitle, tdCat, tdVis, tdAct);
         tbody.appendChild(tr);
@@ -317,6 +328,8 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       dialog.close();
       showMsg('success', id ? 'Service updated.' : 'Service created.');
       await loadServices();
+    } catch {
+      showMsg('error', 'Network error while saving service.');
     } finally {
       saveBtn.disabled = false;
     }
@@ -330,15 +343,26 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   });
   delConfirm.addEventListener('click', async () => {
     if (!pendingDeleteId) return;
-    const res = await fetch(`/api/admin/services?id=${encodeURIComponent(pendingDeleteId)}`, {
-      method: 'DELETE',
-    });
-    delDialog.close();
-    pendingDeleteId = null;
-    if (res.ok) {
-      showMsg('success', 'Service deleted.');
-      loadServices();
-    } else showMsg('error', 'Failed to delete service.');
+    delConfirm.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/services?id=${encodeURIComponent(pendingDeleteId)}`, {
+        method: 'DELETE',
+      });
+      delDialog.close();
+      if (res.ok) {
+        showMsg('success', 'Service deleted.');
+        await loadServices();
+      } else {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        showMsg('error', data?.error || 'Failed to delete service.');
+      }
+    } catch {
+      delDialog.close();
+      showMsg('error', 'Network error while deleting service.');
+    } finally {
+      pendingDeleteId = null;
+      delConfirm.disabled = false;
+    }
   });
 
   loadServices();

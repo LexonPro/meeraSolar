@@ -1,11 +1,12 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
+const isOwner = Astro.locals.admin?.role === 'owner';
 ---
 
 <AdminLayout title="FAQs">
   <div id="faq-feedback" class="alert feedback-banner" hidden role="status"></div>
 
-  <div class="panel">
+  <div class="panel" data-is-owner={isOwner ? 'true' : 'false'}>
     <div class="panel__header">
       <h2>Manage FAQs</h2>
       <button type="button" class="btn btn--primary btn--sm" id="faq-add-btn">Add FAQ</button>
@@ -80,6 +81,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   }
 
   const tbody = document.getElementById('faq-tbody') as HTMLTableSectionElement;
+  const isOwner = document.querySelector<HTMLElement>('[data-is-owner]')?.dataset.isOwner === 'true';
   const feedback = document.getElementById('faq-feedback') as HTMLElement;
   const addBtn = document.getElementById('faq-add-btn') as HTMLButtonElement;
   const dialog = document.getElementById('faq-dialog') as HTMLDialogElement;
@@ -165,29 +167,38 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
         toggleBtn.className = 'btn btn--outline btn--sm';
         toggleBtn.textContent = f.is_published ? 'Unpublish' : 'Publish';
         toggleBtn.addEventListener('click', async () => {
-          const r = await fetch('/api/admin/faqs', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: f.id, is_published: !f.is_published }),
+          toggleBtn.disabled = true;
+          try {
+            const r = await fetch('/api/admin/faqs', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: f.id, is_published: !f.is_published }),
+            });
+            if (r.ok) {
+              showMsg('success', 'FAQ visibility updated.');
+              await loadFaqs();
+            } else showMsg('error', 'Update failed.');
+          } catch {
+            showMsg('error', 'Network error while updating FAQ visibility.');
+          } finally {
+            toggleBtn.disabled = false;
+          }
+        });
+
+        wrap.append(editBtn, toggleBtn);
+        if (isOwner) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn--outline btn--sm';
+          delBtn.style.color = '#8b2620';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', () => {
+            pendingDeleteId = f.id;
+            delText.textContent = `Delete FAQ "${f.question}" permanently?`;
+            delDialog.showModal();
           });
-          if (r.ok) {
-            showMsg('success', 'FAQ visibility updated.');
-            loadFaqs();
-          } else showMsg('error', 'Update failed.');
-        });
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn btn--outline btn--sm';
-        delBtn.style.color = '#8b2620';
-        delBtn.textContent = 'Delete';
-        delBtn.addEventListener('click', () => {
-          pendingDeleteId = f.id;
-          delText.textContent = `Delete FAQ "${f.question}" permanently?`;
-          delDialog.showModal();
-        });
-
-        wrap.append(editBtn, toggleBtn, delBtn);
+          wrap.appendChild(delBtn);
+        }
         tdAct.appendChild(wrap);
         tr.append(tdOrd, tdQ, tdVis, tdAct);
         tbody.appendChild(tr);
@@ -229,7 +240,9 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       }
       dialog.close();
       showMsg('success', id ? 'FAQ updated.' : 'FAQ added.');
-      loadFaqs();
+      await loadFaqs();
+    } catch {
+      showMsg('error', 'Network error while saving FAQ.');
     } finally {
       saveBtn.disabled = false;
     }
@@ -243,15 +256,26 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   });
   delConfirm.addEventListener('click', async () => {
     if (!pendingDeleteId) return;
-    const res = await fetch(`/api/admin/faqs?id=${encodeURIComponent(pendingDeleteId)}`, {
-      method: 'DELETE',
-    });
-    delDialog.close();
-    pendingDeleteId = null;
-    if (res.ok) {
-      showMsg('success', 'FAQ deleted.');
-      loadFaqs();
-    } else showMsg('error', 'Failed to delete FAQ.');
+    delConfirm.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/faqs?id=${encodeURIComponent(pendingDeleteId)}`, {
+        method: 'DELETE',
+      });
+      delDialog.close();
+      if (res.ok) {
+        showMsg('success', 'FAQ deleted.');
+        await loadFaqs();
+      } else {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        showMsg('error', data?.error || 'Failed to delete FAQ.');
+      }
+    } catch {
+      delDialog.close();
+      showMsg('error', 'Network error while deleting FAQ.');
+    } finally {
+      pendingDeleteId = null;
+      delConfirm.disabled = false;
+    }
   });
 
   loadFaqs();

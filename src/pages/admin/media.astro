@@ -1,11 +1,12 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
+const isOwner = Astro.locals.admin?.role === 'owner';
 ---
 
 <AdminLayout title="Media Library">
   <div id="med-feedback" class="alert feedback-banner" hidden role="status"></div>
 
-  <div class="panel" style="margin-bottom: 1.5rem;">
+  <div class="panel" style="margin-bottom: 1.5rem;" data-is-owner={isOwner ? 'true' : 'false'}>
     <div class="panel__header">
       <h2>Upload Image</h2>
       <span class="badge badge--navy">JPEG / PNG / WebP / AVIF · Max 5 MB</span>
@@ -97,6 +98,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   }
 
   const feedback = document.getElementById('med-feedback') as HTMLElement;
+  const isOwner = document.querySelector<HTMLElement>('[data-is-owner]')?.dataset.isOwner === 'true';
   const uploadForm = document.getElementById('med-upload-form') as HTMLFormElement;
   const fileInput = document.getElementById('med-file') as HTMLInputElement;
   const previewWrap = document.getElementById('med-preview-wrap') as HTMLElement;
@@ -194,21 +196,49 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       meta.className = 'field-hint tabular';
       meta.textContent = `${Math.round(m.file_size_bytes / 1024)} KB${m.width && m.height ? ` · ${m.width}×${m.height}` : ''}`;
 
+      const projSelect = document.createElement('select');
+      projSelect.setAttribute('aria-label', 'Linked project');
+      const unlinkedOpt = document.createElement('option');
+      unlinkedOpt.value = '';
+      unlinkedOpt.textContent = 'Unlinked';
+      projSelect.appendChild(unlinkedOpt);
+      for (const p of projectsCache) {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.title;
+        if (m.project_id === p.id) opt.selected = true;
+        projSelect.appendChild(opt);
+      }
+
       const rowActions = document.createElement('div');
       rowActions.className = 'row-actions';
 
       const saveBtn = document.createElement('button');
       saveBtn.type = 'button';
       saveBtn.className = 'btn btn--navy btn--sm';
-      saveBtn.textContent = 'Save alt';
+      saveBtn.textContent = 'Save';
       saveBtn.addEventListener('click', async () => {
-        const r = await fetch('/api/admin/media', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: m.id, alt_text: altInput.value.trim() }),
-        });
-        if (r.ok) showMsg('success', 'Alt text updated.');
-        else showMsg('error', 'Failed to update alt text.');
+        saveBtn.disabled = true;
+        try {
+          const r = await fetch('/api/admin/media', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: m.id,
+              alt_text: altInput.value.trim(),
+              project_id: projSelect.value || null,
+            }),
+          });
+          if (r.ok) showMsg('success', 'Media details updated.');
+          else {
+            const d = (await r.json().catch(() => null)) as { error?: string } | null;
+            showMsg('error', d?.error || 'Failed to update media details.');
+          }
+        } catch {
+          showMsg('error', 'Network error while updating media details.');
+        } finally {
+          saveBtn.disabled = false;
+        }
       });
 
       const copyBtn = document.createElement('button');
@@ -216,24 +246,30 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       copyBtn.className = 'btn btn--outline btn--sm';
       copyBtn.textContent = 'Copy URL';
       copyBtn.addEventListener('click', async () => {
-        await navigator.clipboard.writeText(m.public_url);
-        copyBtn.textContent = 'Copied!';
+        try {
+          await navigator.clipboard.writeText(m.public_url);
+          copyBtn.textContent = 'Copied!';
+        } catch {
+          copyBtn.textContent = 'Copy failed';
+        }
         setTimeout(() => (copyBtn.textContent = 'Copy URL'), 1500);
       });
 
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn btn--outline btn--sm';
-      delBtn.style.color = '#8b2620';
-      delBtn.textContent = 'Delete';
-      delBtn.addEventListener('click', () => {
-        pendingDeleteId = m.id;
-        delText.textContent = `Permanently delete "${m.alt_text}" from Supabase Storage?`;
-        delDialog.showModal();
-      });
-
-      rowActions.append(saveBtn, copyBtn, delBtn);
-      body.append(altInput, meta, rowActions);
+      rowActions.append(saveBtn, copyBtn);
+      if (isOwner) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn--outline btn--sm';
+        delBtn.style.color = '#8b2620';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', () => {
+          pendingDeleteId = m.id;
+          delText.textContent = `Permanently delete "${m.alt_text}" from Supabase Storage?`;
+          delDialog.showModal();
+        });
+        rowActions.appendChild(delBtn);
+      }
+      body.append(altInput, projSelect, meta, rowActions);
       card.append(img, body);
       grid.appendChild(card);
     }
@@ -254,6 +290,8 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       previewWrap.hidden = true;
       showMsg('success', 'Image validated, stripped of EXIF, converted to WebP, and uploaded.');
       await loadAll();
+    } catch {
+      showMsg('error', 'Network error while uploading image.');
     } finally {
       uploadBtn.disabled = false;
     }
@@ -265,15 +303,26 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   });
   delConfirm.addEventListener('click', async () => {
     if (!pendingDeleteId) return;
-    const res = await fetch(`/api/admin/media?id=${encodeURIComponent(pendingDeleteId)}`, {
-      method: 'DELETE',
-    });
-    delDialog.close();
-    pendingDeleteId = null;
-    if (res.ok) {
-      showMsg('success', 'Image deleted from Storage and database.');
-      loadAll();
-    } else showMsg('error', 'Failed to delete image.');
+    delConfirm.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/media?id=${encodeURIComponent(pendingDeleteId)}`, {
+        method: 'DELETE',
+      });
+      delDialog.close();
+      if (res.ok) {
+        showMsg('success', 'Image deleted from Storage and database.');
+        await loadAll();
+      } else {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        showMsg('error', data?.error || 'Failed to delete image.');
+      }
+    } catch {
+      delDialog.close();
+      showMsg('error', 'Network error while deleting image.');
+    } finally {
+      pendingDeleteId = null;
+      delConfirm.disabled = false;
+    }
   });
 
   loadAll();

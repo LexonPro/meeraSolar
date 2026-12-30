@@ -1,11 +1,12 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
+const isOwner = Astro.locals.admin?.role === 'owner';
 ---
 
 <AdminLayout title="Enquiries">
   <div id="enq-feedback" class="alert feedback-banner" hidden role="status"></div>
 
-  <div class="panel">
+  <div class="panel" data-is-owner={isOwner ? 'true' : 'false'}>
     <div class="panel__header">
       <h2>Customer Enquiries</h2>
       <div class="toolbar">
@@ -97,6 +98,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   }
 
   const tbody = document.getElementById('enq-tbody') as HTMLTableSectionElement;
+  const isOwner = document.querySelector<HTMLElement>('[data-is-owner]')?.dataset.isOwner === 'true';
   const searchInput = document.getElementById('enq-search') as HTMLInputElement;
   const statusSelect = document.getElementById('enq-status') as HTMLSelectElement;
   const exportBtn = document.getElementById('enq-export-btn') as HTMLButtonElement;
@@ -176,7 +178,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       };
 
       totalPages = data.totalPages || 1;
-      summaryEl.textContent = `${data.total} enquiry${data.total === 1 ? '' : 'ies'} · Page ${data.page} of ${totalPages}`;
+      summaryEl.textContent = `${data.total} ${data.total === 1 ? 'enquiry' : 'enquiries'} · Page ${data.page} of ${totalPages}`;
       prevBtn.disabled = data.page <= 1;
       nextBtn.disabled = data.page >= totalPages;
 
@@ -241,14 +243,16 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
         waLink.rel = 'noopener noreferrer';
         waLink.textContent = 'WhatsApp';
 
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn btn--outline btn--sm';
-        delBtn.style.color = '#8b2620';
-        delBtn.textContent = 'Delete';
-        delBtn.addEventListener('click', () => confirmDelete(item));
-
-        wrap.append(viewBtn, waLink, delBtn);
+        wrap.append(viewBtn, waLink);
+        if (isOwner) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn--outline btn--sm';
+          delBtn.style.color = '#8b2620';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', () => confirmDelete(item));
+          wrap.appendChild(delBtn);
+        }
         tdAct.appendChild(wrap);
 
         tr.append(tdDate, tdCust, tdSvc, tdStatus, tdSrc, tdAct);
@@ -294,8 +298,12 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     copyBtn.className = 'btn btn--outline btn--sm';
     copyBtn.textContent = 'Copy contact';
     copyBtn.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(contactText);
-      copyBtn.textContent = 'Copied!';
+      try {
+        await navigator.clipboard.writeText(contactText);
+        copyBtn.textContent = 'Copied!';
+      } catch {
+        copyBtn.textContent = 'Copy failed';
+      }
       setTimeout(() => (copyBtn.textContent = 'Copy contact'), 1500);
     });
 
@@ -311,8 +319,10 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     const statusField = document.createElement('div');
     statusField.className = 'field';
     const statusLbl = document.createElement('label');
+    statusLbl.htmlFor = 'enq-detail-status';
     statusLbl.textContent = 'Status';
     const statusSel = document.createElement('select');
+    statusSel.id = 'enq-detail-status';
     for (const s of ['new', 'read', 'replied', 'archived']) {
       const opt = document.createElement('option');
       opt.value = s;
@@ -325,8 +335,10 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     const notesField = document.createElement('div');
     notesField.className = 'field';
     const notesLbl = document.createElement('label');
+    notesLbl.htmlFor = 'enq-detail-notes';
     notesLbl.textContent = 'Internal Notes';
     const notesArea = document.createElement('textarea');
+    notesArea.id = 'enq-detail-notes';
     notesArea.maxLength = 2000;
     notesArea.value = item.notes || '';
     notesField.append(notesLbl, notesArea);

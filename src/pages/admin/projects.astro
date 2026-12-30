@@ -1,5 +1,6 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
+const isOwner = Astro.locals.admin?.role === 'owner';
 ---
 
 <AdminLayout title="Projects">
@@ -11,7 +12,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     explicitly publish them.
   </div>
 
-  <div class="panel">
+  <div class="panel" data-is-owner={isOwner ? 'true' : 'false'}>
     <div class="panel__header">
       <h2>Project Gallery</h2>
       <button type="button" class="btn btn--primary btn--sm" id="prj-add-btn">Add project</button>
@@ -162,6 +163,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   }
 
   const tbody = document.getElementById('prj-tbody') as HTMLTableSectionElement;
+  const isOwner = document.querySelector<HTMLElement>('[data-is-owner]')?.dataset.isOwner === 'true';
   const feedback = document.getElementById('prj-feedback') as HTMLElement;
   const addBtn = document.getElementById('prj-add-btn') as HTMLButtonElement;
   const dialog = document.getElementById('prj-dialog') as HTMLDialogElement;
@@ -227,22 +229,36 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
         body.className = 'media-card__body';
         const alt = document.createElement('p');
         alt.textContent = m.alt_text;
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'btn btn--outline btn--sm';
-        del.style.color = '#8b2620';
-        del.textContent = 'Remove photo';
-        del.addEventListener('click', async () => {
-          const r = await fetch(`/api/admin/media?id=${encodeURIComponent(m.id)}`, {
-            method: 'DELETE',
+        body.append(alt);
+        if (isOwner) {
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'btn btn--outline btn--sm';
+          del.style.color = '#8b2620';
+          del.textContent = 'Remove photo';
+          del.addEventListener('click', async () => {
+            if (!window.confirm(`Permanently delete photo "${m.alt_text}" from Storage?`)) return;
+            del.disabled = true;
+            try {
+              const r = await fetch(`/api/admin/media?id=${encodeURIComponent(m.id)}`, {
+                method: 'DELETE',
+              });
+              if (r.ok) {
+                card.remove();
+                showMsg('success', 'Photo deleted.');
+                await loadProjects();
+              } else {
+                const d = (await r.json().catch(() => null)) as { error?: string } | null;
+                showMsg('error', d?.error || 'Failed to remove photo.');
+              }
+            } catch {
+              showMsg('error', 'Network error while removing photo.');
+            } finally {
+              del.disabled = false;
+            }
           });
-          if (r.ok) {
-            card.remove();
-            showMsg('success', 'Photo deleted.');
-            await loadProjects();
-          } else showMsg('error', 'Failed to remove photo.');
-        });
-        body.append(alt, del);
+          body.append(del);
+        }
         card.append(img, body);
         imgExisting.appendChild(card);
       }
@@ -313,30 +329,39 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
         toggleBtn.className = 'btn btn--outline btn--sm';
         toggleBtn.textContent = p.status === 'published' ? 'Unpublish' : 'Publish';
         toggleBtn.addEventListener('click', async () => {
-          const nextStatus = p.status === 'published' ? 'draft' : 'published';
-          const r = await fetch('/api/admin/projects', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: p.id, status: nextStatus }),
+          toggleBtn.disabled = true;
+          try {
+            const nextStatus = p.status === 'published' ? 'draft' : 'published';
+            const r = await fetch('/api/admin/projects', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: p.id, status: nextStatus }),
+            });
+            if (r.ok) {
+              showMsg('success', `Project marked as ${nextStatus}.`);
+              await loadProjects();
+            } else showMsg('error', 'Failed to update project status.');
+          } catch {
+            showMsg('error', 'Network error while updating project status.');
+          } finally {
+            toggleBtn.disabled = false;
+          }
+        });
+
+        wrap.append(editBtn, toggleBtn);
+        if (isOwner) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn--outline btn--sm';
+          delBtn.style.color = '#8b2620';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', () => {
+            pendingDeleteId = p.id;
+            delText.textContent = `Delete project "${p.title}" permanently?`;
+            delDialog.showModal();
           });
-          if (r.ok) {
-            showMsg('success', `Project marked as ${nextStatus}.`);
-            loadProjects();
-          } else showMsg('error', 'Failed to update project status.');
-        });
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn btn--outline btn--sm';
-        delBtn.style.color = '#8b2620';
-        delBtn.textContent = 'Delete';
-        delBtn.addEventListener('click', () => {
-          pendingDeleteId = p.id;
-          delText.textContent = `Delete project "${p.title}" permanently?`;
-          delDialog.showModal();
-        });
-
-        wrap.append(editBtn, toggleBtn, delBtn);
+          wrap.appendChild(delBtn);
+        }
         tdAct.appendChild(wrap);
         tr.append(tdTitle, tdLoc, tdSys, tdKw, tdPhotos, tdStatus, tdAct);
         tbody.appendChild(tr);
@@ -385,6 +410,8 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       dialog.close();
       showMsg('success', id ? 'Project updated.' : 'Project saved.');
       await loadProjects();
+    } catch {
+      showMsg('error', 'Network error while saving project.');
     } finally {
       saveBtn.disabled = false;
     }
@@ -405,6 +432,8 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       imgDialog.close();
       showMsg('success', 'Photo uploaded and optimized as WebP.');
       await loadProjects();
+    } catch {
+      showMsg('error', 'Network error while uploading photo.');
     } finally {
       imgSubmit.disabled = false;
     }
@@ -419,15 +448,26 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   });
   delConfirm.addEventListener('click', async () => {
     if (!pendingDeleteId) return;
-    const res = await fetch(`/api/admin/projects?id=${encodeURIComponent(pendingDeleteId)}`, {
-      method: 'DELETE',
-    });
-    delDialog.close();
-    pendingDeleteId = null;
-    if (res.ok) {
-      showMsg('success', 'Project deleted.');
-      loadProjects();
-    } else showMsg('error', 'Failed to delete project.');
+    delConfirm.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/projects?id=${encodeURIComponent(pendingDeleteId)}`, {
+        method: 'DELETE',
+      });
+      delDialog.close();
+      if (res.ok) {
+        showMsg('success', 'Project deleted.');
+        await loadProjects();
+      } else {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        showMsg('error', data?.error || 'Failed to delete project.');
+      }
+    } catch {
+      delDialog.close();
+      showMsg('error', 'Network error while deleting project.');
+    } finally {
+      pendingDeleteId = null;
+      delConfirm.disabled = false;
+    }
   });
 
   loadProjects();

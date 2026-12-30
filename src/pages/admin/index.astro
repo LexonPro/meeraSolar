@@ -62,6 +62,26 @@ if (supabase) {
         .limit(5),
     ]);
 
+    const errors = [
+      totE.error,
+      newE.error,
+      readE.error,
+      repE.error,
+      arcE.error,
+      pubP.error,
+      drfP.error,
+      pubS.error,
+      totS.error,
+      pubF.error,
+      totF.error,
+      setC.error,
+      recentE.error,
+    ].filter(Boolean);
+
+    if (errors.length > 0) {
+      loadError = 'Some live database metrics could not be loaded. Check Supabase connectivity and RLS policies.';
+    }
+
     totalEnquiries = totE.count ?? 0;
     newEnquiries = newE.count ?? 0;
     readEnquiries = readE.count ?? 0;
