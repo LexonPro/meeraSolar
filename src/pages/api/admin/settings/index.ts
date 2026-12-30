@@ -1,5 +1,10 @@
 import type { APIRoute } from 'astro';
-import { jsonResponse, parseJsonBody, requireActiveAdmin } from '../../../../lib/admin-helpers';
+import {
+  jsonResponse,
+  parseJsonBody,
+  requireActiveAdmin,
+  requireRole,
+} from '../../../../lib/admin-helpers';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import {
   aboutSettingsSchema,
@@ -41,10 +46,10 @@ export const GET: APIRoute = async ({ cookies, request, locals }) => {
 };
 
 export const PATCH: APIRoute = async ({ cookies, request, locals }) => {
-  const admin = requireActiveAdmin(locals);
+  const admin = requireRole(locals, ['owner']);
   if (admin instanceof Response) return admin;
 
-  const rawBody = await parseJsonBody(request);
+  const rawBody = await parseJsonBody(request, 32 * 1024);
   if (!rawBody) return jsonResponse({ error: 'Invalid JSON payload.' }, 400);
 
   const keyCheck = settingsKeySchema.safeParse(rawBody.key);

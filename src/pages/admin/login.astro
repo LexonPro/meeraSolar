@@ -19,7 +19,7 @@ if (configured) {
 <html lang="en-IN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <title>Admin Sign In | Meera Enterprises (Solar)</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -42,10 +42,8 @@ if (configured) {
 
       {!configured && (
         <div class="alert alert--warn" style="margin-top: 1.25rem;" role="status">
-          <strong>Supabase not configured yet.</strong> Set <code>PUBLIC_SUPABASE_URL</code>,{' '}
-          <code>PUBLIC_SUPABASE_ANON_KEY</code>, and <code>SUPABASE_SERVICE_ROLE_KEY</code> in your
-          environment, run the migration, and bootstrap an admin account with{' '}
-          <code>pnpm create-admin</code>.
+          <strong>Sign-in is temporarily unavailable.</strong> Authentication configuration has not
+          been completed on this environment.
         </div>
       )}
 

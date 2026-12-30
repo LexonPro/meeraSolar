@@ -13,30 +13,37 @@ const loginSchema = z.object({
 export const POST: APIRoute = async ({ request, cookies }) => {
   if (!isSupabaseConfigured()) {
     return jsonResponse(
-      {
-        error:
-          'Supabase authentication is not yet configured. Add PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_ANON_KEY to your environment.',
-      },
+      { error: 'Authentication service is not currently available.' },
       503
     );
   }
 
   const ip = getClientIp(request);
-  const rl = checkRateLimit(`admin-login:${ip}`, 8, 15 * 60_000);
-  if (!rl.allowed) {
+  const ipRl = checkRateLimit(`admin-login-ip:${ip}`, 10, 15 * 60_000);
+  if (!ipRl.allowed) {
     return jsonResponse(
       { error: 'Too many login attempts. Please wait before trying again.' },
       429,
-      { 'Retry-After': String(rl.retryAfterSeconds) }
+      { 'Retry-After': String(ipRl.retryAfterSeconds) }
     );
   }
 
-  const rawBody = await parseJsonBody(request);
+  const rawBody = await parseJsonBody(request, 8 * 1024);
   const parsed = loginSchema.safeParse(rawBody);
   if (!parsed.success) {
     return jsonResponse(
       { error: parsed.error.issues[0]?.message || 'Enter a valid email and password.' },
       400
+    );
+  }
+
+  const normalizedEmail = parsed.data.email.toLowerCase();
+  const acctRl = checkRateLimit(`admin-login-acct:${ip}:${normalizedEmail}`, 5, 15 * 60_000);
+  if (!acctRl.allowed) {
+    return jsonResponse(
+      { error: 'Too many login attempts for this account. Please wait before trying again.' },
+      429,
+      { 'Retry-After': String(acctRl.retryAfterSeconds) }
     );
   }
 
@@ -46,7 +53,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   }
 
   const { data, error } = await supabase.auth.signInWithPassword({
-    email: parsed.data.email.toLowerCase(),
+    email: normalizedEmail,
     password: parsed.data.password,
   });
 

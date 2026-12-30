@@ -11,10 +11,7 @@ const forgotSchema = z.object({
 
 export const POST: APIRoute = async ({ request, cookies }) => {
   if (!isSupabaseConfigured()) {
-    return jsonResponse(
-      { error: 'Supabase authentication is not yet configured.' },
-      503
-    );
+    return jsonResponse({ error: 'Authentication service is not currently available.' }, 503);
   }
 
   const ip = getClientIp(request);
@@ -27,7 +24,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     );
   }
 
-  const rawBody = await parseJsonBody(request);
+  const rawBody = await parseJsonBody(request, 4 * 1024);
   const parsed = forgotSchema.safeParse(rawBody);
   if (!parsed.success) {
     return jsonResponse({ error: 'Enter a valid email address.' }, 400);
