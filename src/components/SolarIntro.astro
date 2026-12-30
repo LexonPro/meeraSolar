@@ -174,10 +174,6 @@ const { ctaHref = '#enquiry' } = Astro.props;
       </svg>
       <span>Replay intro</span>
     </button>
-
-    <span class="cinema-credit cinema-credit--desktop">
-      Illustrative architectural visual
-    </span>
   </div>
 
   <div class="cinema-content container">
@@ -193,10 +189,6 @@ const { ctaHref = '#enquiry' } = Astro.props;
         <a href={ctaHref} class="btn btn--primary">Get free site survey</a>
         <a href="/services" class="btn btn--outline-light">Explore solar solutions</a>
       </div>
-
-      <p class="cinema-credit cinema-credit--mobile">
-        Illustrative architectural visual — not represented as a completed customer site.
-      </p>
     </div>
   </div>
 
@@ -535,20 +527,6 @@ const { ctaHref = '#enquiry' } = Astro.props;
     gap: 0.75rem;
   }
 
-  .cinema-credit {
-    font-size: 0.72rem;
-    color: rgba(248, 247, 242, 0.58);
-  }
-
-  .cinema-credit--mobile {
-    margin-top: 1rem;
-    padding-right: 4rem;
-  }
-
-  .cinema-credit--desktop {
-    display: none;
-  }
-
   .cinema-scroll {
     display: none;
   }
@@ -617,21 +595,6 @@ const { ctaHref = '#enquiry' } = Astro.props;
 
     .cinema-headline {
       text-shadow: 0 2px 24px rgba(11, 25, 41, 0.35);
-    }
-
-    .cinema-credit--mobile {
-      display: none;
-    }
-
-    .cinema-credit--desktop {
-      display: block;
-      position: absolute;
-      left: max(2rem, calc((100% - var(--container-max)) / 2 + 2rem));
-      right: auto;
-      bottom: 1.15rem;
-      z-index: 8;
-      color: rgba(248, 247, 242, 0.72);
-      text-shadow: 0 1px 6px rgba(11, 25, 41, 0.65);
     }
 
     .cinema-scroll {
