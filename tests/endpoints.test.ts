@@ -8,10 +8,21 @@ import {
   DELETE as adminEnqDelete,
 } from '../src/pages/api/admin/enquiries/index';
 import { GET as adminExportGet } from '../src/pages/api/admin/enquiries/export';
-import { POST as adminSvcPost } from '../src/pages/api/admin/services/index';
+import {
+  GET as adminSvcGet,
+  POST as adminSvcPost,
+  DELETE as adminSvcDelete,
+} from '../src/pages/api/admin/services/index';
 import { DELETE as adminPrjDelete } from '../src/pages/api/admin/projects/index';
-import { PATCH as adminSettingsPatch } from '../src/pages/api/admin/settings/index';
-import { POST as adminMediaPost } from '../src/pages/api/admin/media/index';
+import { DELETE as adminFaqDelete } from '../src/pages/api/admin/faqs/index';
+import {
+  GET as adminSettingsGet,
+  PATCH as adminSettingsPatch,
+} from '../src/pages/api/admin/settings/index';
+import {
+  POST as adminMediaPost,
+  DELETE as adminMediaDelete,
+} from '../src/pages/api/admin/media/index';
 import { POST as updatePwPost } from '../src/pages/api/auth/update-password';
 import { POST as loginPost } from '../src/pages/api/auth/login';
 
@@ -145,10 +156,15 @@ describe('Admin APIs reject unauthenticated requests (defense-in-depth)', () => 
       adminEnqPatch({ locals: unauthLocals, request: fakeReq } as never),
       adminEnqDelete({ locals: unauthLocals, request: fakeReq, url: new URL(fakeReq.url) } as never),
       adminExportGet({ locals: unauthLocals, request: fakeReq, url: new URL(fakeReq.url) } as never),
+      adminSvcGet({ locals: unauthLocals, request: fakeReq } as never),
       adminSvcPost({ locals: unauthLocals, request: fakeReq } as never),
+      adminSvcDelete({ locals: unauthLocals, request: fakeReq, url: new URL(fakeReq.url) } as never),
       adminPrjDelete({ locals: unauthLocals, request: fakeReq, url: new URL(fakeReq.url) } as never),
+      adminFaqDelete({ locals: unauthLocals, request: fakeReq, url: new URL(fakeReq.url) } as never),
+      adminSettingsGet({ locals: unauthLocals, request: fakeReq } as never),
       adminSettingsPatch({ locals: unauthLocals, request: fakeReq } as never),
       adminMediaPost({ locals: unauthLocals, request: fakeReq } as never),
+      adminMediaDelete({ locals: unauthLocals, request: fakeReq, url: new URL(fakeReq.url) } as never),
       updatePwPost({ locals: unauthLocals, request: fakeReq } as never),
     ];
 
@@ -158,7 +174,7 @@ describe('Admin APIs reject unauthenticated requests (defense-in-depth)', () => 
     }
   });
 
-  it('returns 403 on owner-only actions when locals.admin has non-owner role', async () => {
+  it('returns 403 on ALL owner-only mutations when role is editor (admin), while allowing read access past RBAC', async () => {
     const editorLocals = {
       admin: {
         userId: '00000000-0000-4000-8000-000000000001',
@@ -167,24 +183,25 @@ describe('Admin APIs reject unauthenticated requests (defense-in-depth)', () => 
         role: 'admin' as const,
       },
     };
-    const req = new Request('http://localhost/api/admin/enquiries?id=00000000-0000-4000-8000-000000000002', {
+    const req = new Request('https://meera-solar.vercel.app/api/admin/enquiries?id=00000000-0000-4000-8000-000000000002', {
       method: 'DELETE',
     });
-    const resSettings = await adminSettingsPatch({ locals: editorLocals, request: req } as never);
-    const resEnqDel = await adminEnqDelete({
-      locals: editorLocals,
-      request: req,
-      url: new URL(req.url),
-    } as never);
-    const resPrjDel = await adminPrjDelete({
-      locals: editorLocals,
-      request: req,
-      url: new URL(req.url),
-    } as never);
+    const ownerOnlyResponses = await Promise.all([
+      adminSettingsPatch({ locals: editorLocals, request: req } as never),
+      adminEnqDelete({ locals: editorLocals, request: req, url: new URL(req.url) } as never),
+      adminSvcDelete({ locals: editorLocals, request: req, url: new URL(req.url) } as never),
+      adminPrjDelete({ locals: editorLocals, request: req, url: new URL(req.url) } as never),
+      adminFaqDelete({ locals: editorLocals, request: req, url: new URL(req.url) } as never),
+      adminMediaDelete({ locals: editorLocals, request: req, url: new URL(req.url) } as never),
+    ]);
 
-    expect(resSettings.status).toBe(403);
-    expect(resEnqDel.status).toBe(403);
-    expect(resPrjDel.status).toBe(403);
+    for (const res of ownerOnlyResponses) {
+      expect(res.status).toBe(403);
+    }
+
+    // Read endpoints pass RBAC check for editor role (503 since unit test has no Supabase session/env)
+    const readRes = await adminSvcGet({ locals: editorLocals, request: req } as never);
+    expect([500, 503]).toContain(readRes.status);
   });
 
   it('rejects weak/short passwords on update-password and unconfigured/oversized logins', async () => {
