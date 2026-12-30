@@ -86,8 +86,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-md);
   border: 1px solid rgba(248, 247, 242, 0.25);
   background: transparent;
@@ -185,8 +185,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-strong);
   background: var(--surface);
@@ -505,7 +505,7 @@
 }
 
 .settings-tab {
-  min-height: 38px;
+  min-height: 44px;
   padding: 0.45rem 0.95rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-strong);

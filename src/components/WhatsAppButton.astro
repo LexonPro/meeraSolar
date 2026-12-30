@@ -24,8 +24,8 @@ const href = buildWhatsAppUrl(business.whatsapp, buildDefaultWhatsAppMessage());
 <style>
   .whatsapp-fab {
     position: fixed;
-    right: 1rem;
-    bottom: 1rem;
+    right: max(1rem, calc(env(safe-area-inset-right, 0px) + 0.75rem));
+    bottom: max(1rem, calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
     z-index: 90;
     display: inline-flex;
     align-items: center;

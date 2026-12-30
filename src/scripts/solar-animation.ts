@@ -69,11 +69,27 @@ export function initVideoIntro(): void {
     portraitPoster: video.dataset.posterPortrait || '/videos/solar-intro-poster-portrait.webp',
   };
 
+  const setBackgroundInert = (inert: boolean) => {
+    const header = document.querySelector<HTMLElement>('header.site-header');
+    const footer = document.querySelector<HTMLElement>('footer.site-footer');
+    const fab = document.querySelector<HTMLElement>('.whatsapp-fab');
+    const heroSection = document.getElementById('solar-intro');
+    const siblings = Array.from(document.querySelectorAll<HTMLElement>('main > section')).filter(
+      (el) => el !== heroSection
+    );
+    for (const el of [header, footer, fab, heroSection, ...siblings]) {
+      if (!el) continue;
+      if (inert) el.setAttribute('inert', '');
+      else el.removeAttribute('inert');
+    }
+  };
+
   const lockBackgroundScroll = () => {
     document.documentElement.classList.add('intro-lock');
     document.body.classList.add('intro-lock');
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
+    setBackgroundInert(true);
   };
 
   const unlockBackgroundScroll = () => {
@@ -81,6 +97,7 @@ export function initVideoIntro(): void {
     document.body.classList.remove('intro-lock');
     document.documentElement.style.overflow = '';
     document.body.style.overflow = '';
+    setBackgroundInert(false);
   };
 
   const preventBackgroundScroll = (event: Event) => {
@@ -110,6 +127,7 @@ export function initVideoIntro(): void {
   let maxTimer: number | undefined;
   let resizeTimer: number | undefined;
   let isExiting = false;
+  let restoreFocusToReplay = false;
   let activeBucket: VideoBucket | null = null;
   let pendingSwapHandler: (() => void) | null = null;
 
@@ -218,6 +236,10 @@ export function initVideoIntro(): void {
       overlay.classList.remove('is-exiting');
       overlay.hidden = true;
       unlockBackgroundScroll();
+      if (restoreFocusToReplay && replayBtn) {
+        replayBtn.focus({ preventScroll: true });
+      }
+      restoreFocusToReplay = false;
       if (video.readyState >= 1) {
         try {
           video.currentTime = 0;
@@ -290,6 +312,7 @@ export function initVideoIntro(): void {
     overlay.hidden = false;
     window.requestAnimationFrame(() => {
       overlay.classList.add('is-visible');
+      skipBtn?.focus({ preventScroll: true });
     });
 
     // Always start muted for cross-browser autoplay compliance, no loop
@@ -394,6 +417,7 @@ export function initVideoIntro(): void {
     }
   };
   const onReplay = () => {
+    restoreFocusToReplay = true;
     window.scrollTo({ top: 0, behavior: 'auto' });
     startIntro();
   };
