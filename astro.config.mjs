@@ -12,6 +12,9 @@ export default defineConfig({
   security: {
     checkOrigin: true,
   },
+  devToolbar: {
+    enabled: false,
+  },
   prefetch: {
     prefetchAll: false,
     defaultStrategy: 'hover',
