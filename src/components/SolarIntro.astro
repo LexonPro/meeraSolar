@@ -194,16 +194,6 @@ const { ctaHref = '#enquiry' } = Astro.props;
         <a href="/services" class="btn btn--outline-light">Explore solar solutions</a>
       </div>
 
-      <div class="cinema-sample-bill" aria-label="Illustrative electricity bill note">
-        <span class="sample-bill__label">Sample bill</span>
-        <span class="sample-bill__figures tabular">
-          <span class="sample-bill__from">₹3,200</span>
-          <span aria-hidden="true">→</span>
-          <strong class="sample-bill__to">₹300</strong>
-        </span>
-        <span class="sample-bill__disclaimer">Illustration only. Actual savings vary.</span>
-      </div>
-
       <p class="cinema-credit cinema-credit--mobile">
         Illustrative architectural visual — not represented as a completed customer site.
       </p>
@@ -545,57 +535,6 @@ const { ctaHref = '#enquiry' } = Astro.props;
     gap: 0.75rem;
   }
 
-  .cinema-sample-bill {
-    margin-top: 1.15rem;
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem 0.7rem;
-    padding: 0.5rem 0.8rem;
-    max-width: calc(100% - 3.75rem);
-    border-radius: var(--radius-md);
-    border: 1px solid rgba(248, 247, 242, 0.16);
-    background: rgba(11, 25, 41, 0.58);
-    font-size: 0.78rem;
-  }
-
-  @media (min-width: 640px) {
-    .cinema-sample-bill {
-      max-width: none;
-    }
-  }
-
-  .sample-bill__label {
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-weight: 700;
-    font-size: 0.6875rem;
-    color: rgba(248, 247, 242, 0.66);
-  }
-
-  .sample-bill__figures {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: rgba(248, 247, 242, 0.78);
-  }
-
-  .sample-bill__from {
-    text-decoration: line-through;
-    opacity: 0.75;
-  }
-
-  .sample-bill__to {
-    color: var(--amber);
-    font-weight: 800;
-  }
-
-  .sample-bill__disclaimer {
-    color: rgba(248, 247, 242, 0.74);
-    font-size: 0.72rem;
-    font-weight: 600;
-  }
-
   .cinema-credit {
     font-size: 0.72rem;
     color: rgba(248, 247, 242, 0.58);
@@ -665,10 +604,6 @@ const { ctaHref = '#enquiry' } = Astro.props;
     .hero-replay-btn {
       top: 1.35rem;
       right: max(2rem, calc((100% - var(--container-max)) / 2 + 2rem));
-    }
-
-    .cinema-sample-bill {
-      margin-bottom: 1.5rem;
     }
 
     .cinema-content {
