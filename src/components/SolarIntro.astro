@@ -32,10 +32,10 @@ const { ctaHref = '#enquiry' } = Astro.props;
     preload="none"
     poster="/videos/solar-intro-poster.webp"
     data-poster-desktop="/videos/solar-intro-poster.webp"
-    data-poster-portrait="/videos/solar-intro-poster-portrait.webp"
+    data-poster-portrait="/videos/solar-intro-poster-portrait-v2.webp"
     data-src-desktop="/videos/solar-intro.mp4"
     data-src-mobile="/videos/solar-intro-mobile.mp4"
-    data-src-portrait="/videos/solar-intro-portrait.mp4"
+    data-src-portrait="/videos/solar-intro-portrait-v2.mp4"
     data-video-el
   ></video>
 
@@ -288,10 +288,10 @@ const { ctaHref = '#enquiry' } = Astro.props;
     background: #07111c;
   }
 
-  /* Portrait smartphones (uses native 9:16 portrait encode) */
+  /* Portrait smartphones (uses dedicated native 720x1280 9:16 portrait video) */
   @media (max-width: 540px) and (orientation: portrait) {
     .video-intro__media {
-      object-position: 54% 48%;
+      object-position: 50% 50%;
     }
   }
 

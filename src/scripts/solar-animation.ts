@@ -22,7 +22,7 @@ export interface SelectedVideoAsset {
 
 /**
  * Picks the optimal encode from the exact same original footage for every device ratio:
- * - Portrait smartphones (<=540px wide, taller than wide): native 9:16 portrait crop (406x720)
+ * - Portrait smartphones (<=540px wide, taller than wide): dedicated native 9:16 portrait video (720x1280)
  * - Landscape smartphones (<=1000px wide, <=520px tall): lightweight 16:9 encode (960x540)
  * - Tablets (portrait & landscape), desktops, and large displays: crisp 16:9 HD encode (1280x720)
  */
@@ -64,9 +64,9 @@ export function initVideoIntro(): void {
   const sourceOptions: VideoSourceOptions = {
     desktopSrc: video.dataset.srcDesktop || '/videos/solar-intro.mp4',
     mobileSrc: video.dataset.srcMobile || '/videos/solar-intro-mobile.mp4',
-    portraitSrc: video.dataset.srcPortrait || '/videos/solar-intro-portrait.mp4',
+    portraitSrc: video.dataset.srcPortrait || '/videos/solar-intro-portrait-v2.mp4',
     desktopPoster: video.dataset.posterDesktop || '/videos/solar-intro-poster.webp',
-    portraitPoster: video.dataset.posterPortrait || '/videos/solar-intro-poster-portrait.webp',
+    portraitPoster: video.dataset.posterPortrait || '/videos/solar-intro-poster-portrait-v2.webp',
   };
 
   const setBackgroundInert = (inert: boolean) => {

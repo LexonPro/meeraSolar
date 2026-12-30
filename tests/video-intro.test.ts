@@ -8,9 +8,9 @@ import {
 const OPTS: VideoSourceOptions = {
   desktopSrc: '/videos/solar-intro.mp4',
   mobileSrc: '/videos/solar-intro-mobile.mp4',
-  portraitSrc: '/videos/solar-intro-portrait.mp4',
+  portraitSrc: '/videos/solar-intro-portrait-v2.mp4',
   desktopPoster: '/videos/solar-intro-poster.webp',
-  portraitPoster: '/videos/solar-intro-poster-portrait.webp',
+  portraitPoster: '/videos/solar-intro-poster-portrait-v2.webp',
 };
 
 describe('Responsive video intro source selector', () => {
@@ -26,8 +26,8 @@ describe('Responsive video intro source selector', () => {
     for (const [w, h] of portraitPhones) {
       expect(selectVideoBucket(w, h)).toBe('portrait');
       const asset = selectVideoAsset(w, h, OPTS);
-      expect(asset.src).toBe('/videos/solar-intro-portrait.mp4');
-      expect(asset.poster).toBe('/videos/solar-intro-poster-portrait.webp');
+      expect(asset.src).toBe('/videos/solar-intro-portrait-v2.mp4');
+      expect(asset.poster).toBe('/videos/solar-intro-poster-portrait-v2.webp');
     }
   });
 
