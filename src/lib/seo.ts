@@ -38,6 +38,7 @@ export function buildLocalBusinessJsonLd(
     foundingDate: business.establishedIso,
     telephone: business.phoneHref,
     email: business.email,
+    logo: `${baseUrl}/images/brand/meera-logo-full.webp`,
     image: `${baseUrl}/images/solar-commercial-rooftop.webp`,
     address: {
       '@type': 'PostalAddress',

@@ -15,12 +15,15 @@ const currentYear = new Date().getFullYear();
   <div class="container site-footer__grid">
     <div class="site-footer__brand">
       <div class="footer-brand">
-        <svg width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <rect width="64" height="64" rx="14" fill="#1A3552" />
-          <circle cx="32" cy="24" r="10" fill="#F2A93B" />
-          <path d="M12 43h40l-4.5-10h-31L12 43Z" fill="#2B5B6C" />
-          <path d="M16.5 33h31L52 43H12l4.5-10Z" stroke="#F8F7F2" stroke-width="2" stroke-linejoin="round" />
-        </svg>
+        <img
+          src="/images/brand/meera-logo-mark.webp"
+          alt=""
+          width="58"
+          height="36"
+          style="width:auto; height:36px; object-fit:contain; flex-shrink:0;"
+          loading="lazy"
+          decoding="async"
+        />
         <div>
           <p class="footer-brand__name">{business.name}</p>
           <p class="footer-brand__est">Established {business.established}</p>
