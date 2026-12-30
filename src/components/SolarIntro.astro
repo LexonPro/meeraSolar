@@ -44,7 +44,7 @@ const { ctaHref = '#enquiry' } = Astro.props;
   <div class="video-intro__overlay-bottom" aria-hidden="true"></div>
 
   <!-- Minimal top-right controls -->
-  <div class="video-intro__controls">
+  <div class="video-intro__controls" data-video-controls>
     <button
       type="button"
       class="video-intro__btn"
@@ -125,6 +125,43 @@ const { ctaHref = '#enquiry' } = Astro.props;
     data-video-progressbar
   >
     <div class="video-intro__progress-fill" data-video-progress-fill></div>
+  </div>
+
+  <!-- Post-intro brand welcome reveal (shown smoothly when the 10s video finishes) -->
+  <div
+    class="video-welcome"
+    hidden
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Welcome to Meera Enterprises"
+    data-video-welcome
+  >
+    <div class="video-welcome__glow" aria-hidden="true"></div>
+    <div class="video-welcome__inner">
+      <div class="video-welcome__logo-wrap">
+        <img
+          class="video-welcome__logo"
+          src="/images/brand/meera-logo-mark.webp"
+          alt="Meera Enterprises logo"
+          width="256"
+          height="159"
+          decoding="async"
+        />
+      </div>
+      <div class="video-welcome__rule" aria-hidden="true"></div>
+      <p class="video-welcome__eyebrow">Welcome to</p>
+      <p class="video-welcome__title">Meera Enterprises</p>
+      <p class="video-welcome__sub">Solar · Jaunpur</p>
+    </div>
+    <button
+      type="button"
+      class="video-welcome__skip-hint"
+      data-welcome-dismiss
+      aria-label="Enter website"
+    >
+      Enter site
+    </button>
   </div>
 </div>
 
@@ -416,6 +453,10 @@ const { ctaHref = '#enquiry' } = Astro.props;
     background: rgba(248, 247, 242, 0.2);
   }
 
+  .video-intro__controls[hidden] {
+    display: none;
+  }
+
   .video-intro__progress-fill {
     width: 100%;
     height: 100%;
@@ -423,6 +464,246 @@ const { ctaHref = '#enquiry' } = Astro.props;
     transform-origin: left center;
     transform: scaleX(0);
     will-change: transform;
+  }
+
+  /* ================= POST-INTRO WELCOME REVEAL ================= */
+  .video-welcome {
+    position: fixed;
+    inset: 0;
+    z-index: 10020;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding:
+      max(2rem, env(safe-area-inset-top, 0px))
+      max(1.5rem, env(safe-area-inset-right, 0px))
+      max(2.5rem, env(safe-area-inset-bottom, 0px))
+      max(1.5rem, env(safe-area-inset-left, 0px));
+    background: radial-gradient(
+      ellipse 70% 55% at 50% 44%,
+      #163250 0%,
+      #0d2034 48%,
+      #07111c 100%
+    );
+    text-align: center;
+    opacity: 0;
+    cursor: pointer;
+    transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .video-welcome:focus {
+    outline: none;
+  }
+
+  .video-welcome[hidden] {
+    display: none;
+  }
+
+  .video-welcome.is-active {
+    opacity: 1;
+  }
+
+  .video-welcome__glow {
+    position: absolute;
+    width: min(640px, 110vw);
+    height: min(640px, 110vw);
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      rgba(242, 169, 59, 0.2) 0%,
+      rgba(242, 169, 59, 0.1) 28%,
+      rgba(242, 169, 59, 0.03) 56%,
+      rgba(242, 169, 59, 0) 78%
+    );
+    transform: scale(0.8);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .video-welcome.is-active .video-welcome__glow {
+    animation: welcomeGlow 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.02s forwards;
+  }
+
+  .video-welcome__inner {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: min(560px, 92vw);
+  }
+
+  .video-welcome__logo-wrap {
+    opacity: 0;
+    transform: translateY(24px) scale(0.86);
+    will-change: transform, opacity;
+  }
+
+  .video-welcome.is-active .video-welcome__logo-wrap {
+    animation: welcomeRise 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.04s forwards;
+  }
+
+  .video-welcome__logo {
+    display: block;
+    width: clamp(104px, 24vw, 176px);
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 14px 28px rgba(7, 17, 28, 0.55));
+  }
+
+  .video-welcome__rule {
+    width: clamp(64px, 16vw, 104px);
+    height: 2px;
+    margin-top: 1.35rem;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--amber), transparent);
+    transform: scaleX(0);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  .video-welcome.is-active .video-welcome__rule {
+    animation: welcomeRule 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards;
+  }
+
+  .video-welcome__eyebrow {
+    margin-top: 1.1rem;
+    font-size: clamp(0.75rem, 1.8vw, 0.875rem);
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--amber);
+    opacity: 0;
+    transform: translateY(10px);
+    will-change: transform, opacity;
+  }
+
+  .video-welcome.is-active .video-welcome__eyebrow {
+    animation: welcomeText 0.46s cubic-bezier(0.16, 1, 0.3, 1) 0.3s forwards;
+  }
+
+  .video-welcome__title {
+    margin-top: 0.4rem;
+    font-size: clamp(1.9rem, 5.4vw, 3.35rem);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+    opacity: 0;
+    transform: translateY(14px);
+    text-shadow: 0 4px 24px rgba(7, 17, 28, 0.5);
+    will-change: transform, opacity;
+  }
+
+  .video-welcome.is-active .video-welcome__title {
+    animation: welcomeText 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.38s forwards;
+  }
+
+  .video-welcome__sub {
+    margin-top: 0.55rem;
+    font-size: clamp(0.78rem, 1.8vw, 0.9rem);
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(248, 247, 242, 0.72);
+    opacity: 0;
+    transform: translateY(8px);
+    will-change: transform, opacity;
+  }
+
+  .video-welcome.is-active .video-welcome__sub {
+    animation: welcomeText 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.5s forwards;
+  }
+
+  .video-welcome__skip-hint {
+    position: fixed;
+    bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10025;
+    min-height: 44px;
+    padding: 0.5rem 1.15rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(248, 247, 242, 0.28);
+    background: rgba(7, 17, 28, 0.5);
+    color: rgba(248, 247, 242, 0.84);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    opacity: 0;
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+  }
+
+  .video-welcome.is-active .video-welcome__skip-hint {
+    animation: welcomeFade 0.4s ease 0.58s forwards;
+  }
+
+  .video-welcome__skip-hint:hover {
+    border-color: var(--amber);
+    color: #ffffff;
+    background: rgba(7, 17, 28, 0.85);
+  }
+
+  .video-welcome__skip-hint:focus-visible {
+    opacity: 1;
+    outline: 2.5px solid var(--amber);
+    outline-offset: 2px;
+  }
+
+  @keyframes welcomeGlow {
+    from {
+      opacity: 0;
+      transform: scale(0.75);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1.06);
+    }
+  }
+
+  @keyframes welcomeRise {
+    from {
+      opacity: 0;
+      transform: translateY(24px) scale(0.86);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes welcomeRule {
+    from {
+      opacity: 0;
+      transform: scaleX(0);
+    }
+    to {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes welcomeText {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes welcomeFade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
 
   /* ================= PERMANENT HOMEPAGE HERO ================= */

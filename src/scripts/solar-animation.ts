@@ -1,6 +1,7 @@
 const SESSION_KEY = 'meera_solar_intro_video_seen';
 const FALLBACK_DURATION_SEC = 10;
 const FADE_OUT_MS = 560;
+const WELCOME_HOLD_MS = 2600;
 const START_TIMEOUT_MS = 4500;
 const MAX_PLAY_TIMEOUT_MS = 13500;
 
@@ -57,6 +58,9 @@ export function initVideoIntro(): void {
   const unmutedIcon = document.querySelector<HTMLElement>('[data-icon-unmuted]');
   const progressBar = document.querySelector<HTMLElement>('[data-video-progressbar]');
   const progressFill = document.querySelector<HTMLElement>('[data-video-progress-fill]');
+  const controls = document.querySelector<HTMLElement>('[data-video-controls]');
+  const welcome = document.querySelector<HTMLElement>('[data-video-welcome]');
+  const welcomeDismissBtn = document.querySelector<HTMLButtonElement>('[data-welcome-dismiss]');
   const replayBtn = document.querySelector<HTMLButtonElement>('[data-video-replay]');
 
   if (!overlay || !video) return;
@@ -123,10 +127,12 @@ export function initVideoIntro(): void {
 
   let rafId = 0;
   let exitTimer: number | undefined;
+  let welcomeTimer: number | undefined;
   let startTimer: number | undefined;
   let maxTimer: number | undefined;
   let resizeTimer: number | undefined;
   let isExiting = false;
+  let isWelcoming = false;
   let restoreFocusToReplay = false;
   let activeBucket: VideoBucket | null = null;
   let pendingSwapHandler: (() => void) | null = null;
@@ -162,6 +168,10 @@ export function initVideoIntro(): void {
     if (exitTimer !== undefined) {
       window.clearTimeout(exitTimer);
       exitTimer = undefined;
+    }
+    if (welcomeTimer !== undefined) {
+      window.clearTimeout(welcomeTimer);
+      welcomeTimer = undefined;
     }
     if (startTimer !== undefined) {
       window.clearTimeout(startTimer);
@@ -217,6 +227,12 @@ export function initVideoIntro(): void {
     if (immediate) {
       overlay.classList.remove('is-visible', 'is-exiting');
       overlay.hidden = true;
+      if (welcome) {
+        welcome.classList.remove('is-active');
+        welcome.hidden = true;
+      }
+      if (controls) controls.hidden = false;
+      isWelcoming = false;
       unlockBackgroundScroll();
       if (video.readyState >= 1) {
         try {
@@ -235,6 +251,12 @@ export function initVideoIntro(): void {
     exitTimer = window.setTimeout(() => {
       overlay.classList.remove('is-exiting');
       overlay.hidden = true;
+      if (welcome) {
+        welcome.classList.remove('is-active');
+        welcome.hidden = true;
+      }
+      if (controls) controls.hidden = false;
+      isWelcoming = false;
       unlockBackgroundScroll();
       if (restoreFocusToReplay && replayBtn) {
         replayBtn.focus({ preventScroll: true });
@@ -301,10 +323,40 @@ export function initVideoIntro(): void {
     resizeTimer = window.setTimeout(handleViewportChange, 140);
   };
 
+  const showWelcomeReveal = () => {
+    if (isExiting || isWelcoming || !welcome) {
+      closeOverlay(false);
+      return;
+    }
+    isWelcoming = true;
+    markSeen();
+    clearTimers();
+    clearPendingSwap();
+    video.pause();
+
+    if (controls) controls.hidden = true;
+    welcome.classList.remove('is-active');
+    welcome.hidden = false;
+    window.requestAnimationFrame(() => {
+      welcome.classList.add('is-active');
+      welcome.focus({ preventScroll: true });
+    });
+
+    welcomeTimer = window.setTimeout(() => {
+      closeOverlay(false);
+    }, WELCOME_HOLD_MS);
+  };
+
   const startIntro = () => {
     clearTimers();
     clearPendingSwap();
     isExiting = false;
+    isWelcoming = false;
+    if (welcome) {
+      welcome.classList.remove('is-active');
+      welcome.hidden = true;
+    }
+    if (controls) controls.hidden = false;
 
     // Reveal overlay and lock background scroll BEFORE assigning src so browsers allocate decode cleanly
     lockBackgroundScroll();
@@ -401,10 +453,11 @@ export function initVideoIntro(): void {
   };
 
   const onSkip = () => closeOverlay(false);
+  const onWelcomeDismiss = () => closeOverlay(false);
   const onEnded = () => {
     if (progressFill) progressFill.style.transform = 'scaleX(1)';
     if (progressBar) progressBar.setAttribute('aria-valuenow', '100');
-    closeOverlay(false);
+    showWelcomeReveal();
   };
   const onError = () => closeOverlay(false);
   const onPlaying = () => {
@@ -436,6 +489,8 @@ export function initVideoIntro(): void {
 
   skipBtn?.addEventListener('click', onSkip);
   muteBtn?.addEventListener('click', onMuteToggle);
+  welcome?.addEventListener('click', onWelcomeDismiss);
+  welcomeDismissBtn?.addEventListener('click', onWelcomeDismiss);
   replayBtn?.addEventListener('click', onReplay);
   video.addEventListener('ended', onEnded);
   video.addEventListener('error', onError);
@@ -458,6 +513,8 @@ export function initVideoIntro(): void {
     unlockBackgroundScroll();
     skipBtn?.removeEventListener('click', onSkip);
     muteBtn?.removeEventListener('click', onMuteToggle);
+    welcome?.removeEventListener('click', onWelcomeDismiss);
+    welcomeDismissBtn?.removeEventListener('click', onWelcomeDismiss);
     replayBtn?.removeEventListener('click', onReplay);
     video.removeEventListener('ended', onEnded);
     video.removeEventListener('error', onError);
