@@ -1,6 +1,6 @@
 # Meera Enterprises (Solar) — Website & Admin Panel
 
-Production-oriented website and secure admin dashboard for **Meera Enterprises (Solar)**, Jaunpur, Uttar Pradesh (`https://meerasolar.in`).
+Production-oriented website and secure admin dashboard for **Meera Enterprises (Solar)**, Jaunpur, Uttar Pradesh (`https://meera-solar.vercel.app`).
 
 - **Established:** 24 June 2025
 - **Address:** Lakhanpur, Shahganj Road, Near Kamla Nehru School, Jaunpur, Uttar Pradesh 222001, India
@@ -66,7 +66,7 @@ Configure these in `.env` locally and in **Vercel → Project Settings → Envir
 
 | Variable | Scope | Required | Where to Obtain / Purpose |
 |---|---|---|---|
-| `PUBLIC_SITE_URL` | Public | Yes | Canonical domain, e.g. `https://meerasolar.in` |
+| `PUBLIC_SITE_URL` | Public | Yes | Canonical domain: `https://meera-solar.vercel.app` |
 | `PUBLIC_WEB3FORMS_ACCESS_KEY` | Public | For email delivery | [web3forms.com](https://web3forms.com/) — register an access key routed to `meeraenterprises62jnp@gmail.com` |
 | `PUBLIC_SUPABASE_URL` | Public | For CMS/Admin | Supabase Dashboard → Project Settings → API → Project URL |
 | `PUBLIC_SUPABASE_ANON_KEY` | Public | For CMS/Admin | Supabase Dashboard → Project Settings → API → `anon` public key |
@@ -87,8 +87,8 @@ Configure these in `.env` locally and in **Vercel → Project Settings → Envir
    - Disable **Enable Sign Ups** (no public administrator registration).
    - Note: Passwords are stored and hashed exclusively by Supabase Auth (bcrypt), never by application code.
 5. In **Authentication → URL Configuration**:
-   - Set **Site URL** to `https://meerasolar.in`.
-   - Add Redirect URL: `https://meerasolar.in/admin/reset-password` (and `http://localhost:4321/admin/reset-password` for local testing).
+   - Set **Site URL** to `https://meera-solar.vercel.app`.
+   - Add Redirect URL: `https://meera-solar.vercel.app/admin/reset-password` (and `http://localhost:4321/admin/reset-password` for local testing).
 
 > **Hygiene:** After bootstrapping your first `owner` account, remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from local `.env` (and never add them to Vercel). Keep local `.env` restricted (`chmod 600 .env`).
 

@@ -81,7 +81,7 @@ describe('enquirySubmissionSchema', () => {
 
 describe('safeUrlSchema & slug helpers', () => {
   it('allows https/http and blocks javascript:/data: URLs', () => {
-    expect(safeUrlSchema.safeParse('https://meerasolar.in').success).toBe(true);
+    expect(safeUrlSchema.safeParse('https://meera-solar.vercel.app').success).toBe(true);
     expect(safeUrlSchema.safeParse('javascript:alert(1)').success).toBe(false);
     expect(safeUrlSchema.safeParse('data:text/html,<script>').success).toBe(false);
   });
@@ -146,21 +146,21 @@ describe('admin helpers & rate limiting', () => {
   });
 
   it('rejects cross-origin state-changing requests via isSameOriginRequest', () => {
-    const same = new Request('https://meerasolar.in/api/admin/settings', {
+    const same = new Request('https://meera-solar.vercel.app/api/admin/settings', {
       method: 'PATCH',
-      headers: { Origin: 'https://meerasolar.in', 'Sec-Fetch-Site': 'same-origin' },
+      headers: { Origin: 'https://meera-solar.vercel.app', 'Sec-Fetch-Site': 'same-origin' },
     });
-    const crossOrigin = new Request('https://meerasolar.in/api/admin/settings', {
+    const crossOrigin = new Request('https://meera-solar.vercel.app/api/admin/settings', {
       method: 'PATCH',
       headers: { Origin: 'https://attacker.example', 'Sec-Fetch-Site': 'cross-site' },
     });
-    const cookieNoHeaders = new Request('https://meerasolar.in/api/admin/enquiries?id=1', {
+    const cookieNoHeaders = new Request('https://meera-solar.vercel.app/api/admin/enquiries?id=1', {
       method: 'DELETE',
       headers: { Cookie: 'sb-token=abc' },
     });
-    expect(isSameOriginRequest(same, 'https://meerasolar.in', 'https://meerasolar.in')).toBe(true);
-    expect(isSameOriginRequest(crossOrigin, 'https://meerasolar.in', 'https://meerasolar.in')).toBe(false);
-    expect(isSameOriginRequest(cookieNoHeaders, 'https://meerasolar.in', 'https://meerasolar.in')).toBe(false);
+    expect(isSameOriginRequest(same, 'https://meera-solar.vercel.app', 'https://meera-solar.vercel.app')).toBe(true);
+    expect(isSameOriginRequest(crossOrigin, 'https://meera-solar.vercel.app', 'https://meera-solar.vercel.app')).toBe(false);
+    expect(isSameOriginRequest(cookieNoHeaders, 'https://meera-solar.vercel.app', 'https://meera-solar.vercel.app')).toBe(false);
   });
 
   it('validates real ISO calendar dates and strips unsafe control characters', () => {

@@ -31,7 +31,7 @@ describe('SEO endpoint outputs', () => {
     const text = await res.text();
     expect(text).toContain('Disallow: /admin/');
     expect(text).toContain('Disallow: /api/');
-    expect(text).toContain('Sitemap: https://meerasolar.in/sitemap.xml');
+    expect(text).toContain('Sitemap: https://meera-solar.vercel.app/sitemap.xml');
   });
 
   it('sitemap.xml contains strictly the 5 canonical pages (zero doorway URLs)', async () => {
@@ -40,11 +40,11 @@ describe('SEO endpoint outputs', () => {
     const xml = await res.text();
     const locs = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
     expect(locs).toEqual([
-      'https://meerasolar.in/',
-      'https://meerasolar.in/about',
-      'https://meerasolar.in/services',
-      'https://meerasolar.in/projects',
-      'https://meerasolar.in/contact',
+      'https://meera-solar.vercel.app/',
+      'https://meera-solar.vercel.app/about',
+      'https://meera-solar.vercel.app/services',
+      'https://meera-solar.vercel.app/projects',
+      'https://meera-solar.vercel.app/contact',
     ]);
     expect(xml).not.toContain('best-solar-energy-installation-company-in-');
   });

@@ -1,10 +1,12 @@
 import type { BusinessSettings, FaqItem, SocialSettings } from './defaults';
 
+export const DEFAULT_CANONICAL_SITE_URL = 'https://meera-solar.vercel.app';
+
 export function getCanonicalBaseUrl(): string {
   const raw =
     (import.meta.env.PUBLIC_SITE_URL as string | undefined) ||
     process.env.PUBLIC_SITE_URL ||
-    'https://meerasolar.in';
+    DEFAULT_CANONICAL_SITE_URL;
   return raw.replace(/\/+$/, '');
 }
 
