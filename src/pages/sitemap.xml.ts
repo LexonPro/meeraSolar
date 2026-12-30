@@ -10,11 +10,9 @@ const CANONICAL_ROUTES = [
 ];
 
 export const GET: APIRoute = () => {
-  const lastmod = new Date().toISOString().split('T')[0];
   const urls = CANONICAL_ROUTES.map(
     (route) => `  <url>
     <loc>${buildCanonicalUrl(route.path)}</loc>
-    <lastmod>${lastmod}</lastmod>
     <changefreq>${route.changefreq}</changefreq>
     <priority>${route.priority}</priority>
   </url>`
