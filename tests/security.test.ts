@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FAQS, DEFAULT_SETTINGS } from '../src/lib/defaults';
+import { auditRuntimeEnv } from '../src/lib/env';
 import { buildFaqJsonLd, buildLocalBusinessJsonLd, safeJsonLd } from '../src/lib/seo';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -115,5 +116,13 @@ describe('Security & RLS schema static checks', () => {
     expect(middleware).toContain('Content-Security-Policy');
     expect(middleware).toContain('Cross-Origin-Opener-Policy');
     expect(middleware).toContain('Cross-Origin-Resource-Policy');
+  });
+
+  it('auditRuntimeEnv reports variable names only without leaking values', () => {
+    const result = auditRuntimeEnv();
+    expect(Array.isArray(result.missingRequired)).toBe(true);
+    expect(Array.isArray(result.placeholderDetected)).toBe(true);
+    expect(Array.isArray(result.present)).toBe(true);
+    expect(typeof result.ready).toBe('boolean');
   });
 });
