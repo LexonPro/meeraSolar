@@ -108,7 +108,7 @@ describe('Security & RLS schema static checks', () => {
     expect(loginPage).not.toContain('PUBLIC_SUPABASE_URL');
   });
 
-  it('never emits wildcard CORS headers anywhere in src/ or vercel.json', () => {
+  it('never emits wildcard CORS headers or unsafe-eval CSP anywhere in src/ or vercel.json', () => {
     const middleware = fs.readFileSync(path.join(ROOT, 'src/middleware.ts'), 'utf8');
     const vercel = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
     expect(middleware).not.toMatch(/Access-Control-Allow-Origin/i);
@@ -116,6 +116,10 @@ describe('Security & RLS schema static checks', () => {
     expect(middleware).toContain('Content-Security-Policy');
     expect(middleware).toContain('Cross-Origin-Opener-Policy');
     expect(middleware).toContain('Cross-Origin-Resource-Policy');
+    expect(middleware).not.toContain('unsafe-eval');
+    expect(vercel).not.toContain('unsafe-eval');
+    expect(middleware).toContain("object-src 'none'");
+    expect(middleware).toContain("frame-ancestors 'none'");
   });
 
   it('auditRuntimeEnv reports variable names only without leaking values', () => {
