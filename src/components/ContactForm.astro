@@ -72,8 +72,9 @@ const fallbackWaHref = buildWhatsAppUrl(business.whatsapp, buildDefaultWhatsAppM
           minlength="2"
           maxlength="120"
           placeholder="Your full name"
+          aria-describedby={`${idPrefix}-name-err`}
         />
-        <span class="field-error" data-error-for="name" role="alert"></span>
+        <span id={`${idPrefix}-name-err`} class="field-error" data-error-for="name" role="alert"></span>
       </div>
 
       <div class="field">
@@ -85,9 +86,11 @@ const fallbackWaHref = buildWhatsAppUrl(business.whatsapp, buildDefaultWhatsAppM
           inputmode="tel"
           autocomplete="tel"
           required
-          placeholder="10-digit Indian mobile (e.g. 98XXXXXXXX)"
+          maxlength="20"
+          placeholder="e.g. 98XXXXXXXX"
+          aria-describedby={`${idPrefix}-phone-err`}
         />
-        <span class="field-error" data-error-for="phone" role="alert"></span>
+        <span id={`${idPrefix}-phone-err`} class="field-error" data-error-for="phone" role="alert"></span>
       </div>
     </div>
 
@@ -101,19 +104,25 @@ const fallbackWaHref = buildWhatsAppUrl(business.whatsapp, buildDefaultWhatsAppM
           autocomplete="email"
           maxlength="160"
           placeholder="name@example.com"
+          aria-describedby={`${idPrefix}-email-err`}
         />
-        <span class="field-error" data-error-for="email" role="alert"></span>
+        <span id={`${idPrefix}-email-err`} class="field-error" data-error-for="email" role="alert"></span>
       </div>
 
       <div class="field">
         <label for={`${idPrefix}-service`}>Service required <span class="req" aria-hidden="true">*</span></label>
-        <select id={`${idPrefix}-service`} name="service_requested" required>
+        <select
+          id={`${idPrefix}-service`}
+          name="service_requested"
+          required
+          aria-describedby={`${idPrefix}-service-err`}
+        >
           <option value="">Select a service…</option>
           {ENQUIRY_SERVICE_OPTIONS.map((opt) => (
             <option value={opt}>{opt}</option>
           ))}
         </select>
-        <span class="field-error" data-error-for="service_requested" role="alert"></span>
+        <span id={`${idPrefix}-service-err`} class="field-error" data-error-for="service_requested" role="alert"></span>
       </div>
     </div>
 
@@ -126,8 +135,9 @@ const fallbackWaHref = buildWhatsAppUrl(business.whatsapp, buildDefaultWhatsAppM
         minlength="5"
         maxlength="2000"
         placeholder="Share your locality in Jaunpur, roof type, or approximate monthly electricity bill."
+        aria-describedby={`${idPrefix}-message-err`}
       ></textarea>
-      <span class="field-error" data-error-for="message" role="alert"></span>
+      <span id={`${idPrefix}-message-err`} class="field-error" data-error-for="message" role="alert"></span>
     </div>
 
     <div class="enquiry-form__footer">
@@ -255,7 +265,7 @@ const fallbackWaHref = buildWhatsAppUrl(business.whatsapp, buildDefaultWhatsAppM
         return;
       }
 
-      // Guard against duplicate instant clicks
+      // Prevent overly rapid duplicate click submissions; Web3Forms call skips bots cleanly
       isSubmitting = true;
       const originalLabel = submitBtn?.textContent || 'Send enquiry';
       if (submitBtn) {
