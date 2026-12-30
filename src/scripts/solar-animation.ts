@@ -4,6 +4,49 @@ const FADE_OUT_MS = 560;
 const START_TIMEOUT_MS = 4500;
 const MAX_PLAY_TIMEOUT_MS = 13500;
 
+export type VideoBucket = 'portrait' | 'mobile-landscape' | 'desktop';
+
+export interface VideoSourceOptions {
+  desktopSrc: string;
+  mobileSrc: string;
+  portraitSrc: string;
+  desktopPoster: string;
+  portraitPoster: string;
+}
+
+export interface SelectedVideoAsset {
+  bucket: VideoBucket;
+  src: string;
+  poster: string;
+}
+
+/**
+ * Picks the optimal encode from the exact same original footage for every device ratio:
+ * - Portrait smartphones (<=540px wide, taller than wide): native 9:16 portrait crop (406x720)
+ * - Landscape smartphones (<=1000px wide, <=520px tall): lightweight 16:9 encode (960x540)
+ * - Tablets (portrait & landscape), desktops, and large displays: crisp 16:9 HD encode (1280x720)
+ */
+export function selectVideoBucket(width: number, height: number): VideoBucket {
+  if (height > width && width <= 540) return 'portrait';
+  if (width >= height && height <= 520 && width <= 1000) return 'mobile-landscape';
+  return 'desktop';
+}
+
+export function selectVideoAsset(
+  width: number,
+  height: number,
+  options: VideoSourceOptions
+): SelectedVideoAsset {
+  const bucket = selectVideoBucket(width, height);
+  if (bucket === 'portrait') {
+    return { bucket, src: options.portraitSrc, poster: options.portraitPoster };
+  }
+  if (bucket === 'mobile-landscape') {
+    return { bucket, src: options.mobileSrc, poster: options.desktopPoster };
+  }
+  return { bucket, src: options.desktopSrc, poster: options.desktopPoster };
+}
+
 export function initVideoIntro(): void {
   const overlay = document.querySelector<HTMLElement>('[data-video-intro]');
   const video = document.querySelector<HTMLVideoElement>('[data-video-el]');
@@ -18,8 +61,32 @@ export function initVideoIntro(): void {
 
   if (!overlay || !video) return;
 
+  const sourceOptions: VideoSourceOptions = {
+    desktopSrc: video.dataset.srcDesktop || '/videos/solar-intro.mp4',
+    mobileSrc: video.dataset.srcMobile || '/videos/solar-intro-mobile.mp4',
+    portraitSrc: video.dataset.srcPortrait || '/videos/solar-intro-portrait.mp4',
+    desktopPoster: video.dataset.posterDesktop || '/videos/solar-intro-poster.webp',
+    portraitPoster: video.dataset.posterPortrait || '/videos/solar-intro-poster-portrait.webp',
+  };
+
+  const lockBackgroundScroll = () => {
+    document.documentElement.classList.add('intro-lock');
+    document.body.classList.add('intro-lock');
+  };
+
+  const unlockBackgroundScroll = () => {
+    document.documentElement.classList.remove('intro-lock');
+    document.body.classList.remove('intro-lock');
+  };
+
+  const getViewportSize = () => ({
+    width: window.innerWidth || document.documentElement.clientWidth || 1280,
+    height: window.innerHeight || document.documentElement.clientHeight || 720,
+  });
+
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reducedMotion) {
+    unlockBackgroundScroll();
     overlay.hidden = true;
     if (replayBtn) replayBtn.hidden = true;
     return;
@@ -29,7 +96,10 @@ export function initVideoIntro(): void {
   let exitTimer: number | undefined;
   let startTimer: number | undefined;
   let maxTimer: number | undefined;
+  let resizeTimer: number | undefined;
   let isExiting = false;
+  let activeBucket: VideoBucket | null = null;
+  let pendingSwapHandler: (() => void) | null = null;
 
   const markSeen = () => {
     try {
@@ -44,6 +114,13 @@ export function initVideoIntro(): void {
       return window.sessionStorage.getItem(SESSION_KEY) === '1';
     } catch {
       return false;
+    }
+  };
+
+  const clearPendingSwap = () => {
+    if (pendingSwapHandler) {
+      video.removeEventListener('loadedmetadata', pendingSwapHandler);
+      pendingSwapHandler = null;
     }
   };
 
@@ -63,6 +140,10 @@ export function initVideoIntro(): void {
     if (maxTimer !== undefined) {
       window.clearTimeout(maxTimer);
       maxTimer = undefined;
+    }
+    if (resizeTimer !== undefined) {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = undefined;
     }
   };
 
@@ -99,13 +180,21 @@ export function initVideoIntro(): void {
     isExiting = true;
     markSeen();
     clearTimers();
+    clearPendingSwap();
 
     video.pause();
 
     if (immediate) {
       overlay.classList.remove('is-visible', 'is-exiting');
       overlay.hidden = true;
-      video.currentTime = 0;
+      unlockBackgroundScroll();
+      if (video.readyState >= 1) {
+        try {
+          video.currentTime = 0;
+        } catch {
+          // ignore if not seekable
+        }
+      }
       isExiting = false;
       return;
     }
@@ -116,6 +205,7 @@ export function initVideoIntro(): void {
     exitTimer = window.setTimeout(() => {
       overlay.classList.remove('is-exiting');
       overlay.hidden = true;
+      unlockBackgroundScroll();
       if (video.readyState >= 1) {
         try {
           video.currentTime = 0;
@@ -129,18 +219,61 @@ export function initVideoIntro(): void {
     }, FADE_OUT_MS);
   };
 
-  const pickVideoSrc = (): string => {
-    const isMobile = window.matchMedia('(max-width: 767px)').matches;
-    const mobileSrc = video.dataset.srcMobile || '/videos/solar-intro-mobile.mp4';
-    const desktopSrc = video.dataset.srcDesktop || '/videos/solar-intro.mp4';
-    return isMobile ? mobileSrc : desktopSrc;
+  const handleViewportChange = () => {
+    if (overlay.hidden || isExiting) return;
+    const { width, height } = getViewportSize();
+    const nextAsset = selectVideoAsset(width, height, sourceOptions);
+
+    // Update poster always so ratio matches if video resets
+    if (video.getAttribute('poster') !== nextAsset.poster) {
+      video.setAttribute('poster', nextAsset.poster);
+    }
+
+    // Only swap active video encode when switching across orientation/size buckets
+    if (!activeBucket || nextAsset.bucket === activeBucket) return;
+
+    const resumeTime = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    const keepMuted = video.muted;
+    const wasPlaying = !video.paused && !video.ended;
+
+    clearPendingSwap();
+    activeBucket = nextAsset.bucket;
+    video.src = nextAsset.src;
+    video.muted = keepMuted;
+
+    pendingSwapHandler = () => {
+      clearPendingSwap();
+      if (overlay.hidden || isExiting) return;
+      if (resumeTime > 0 && Number.isFinite(video.duration) && resumeTime < video.duration - 0.15) {
+        try {
+          video.currentTime = resumeTime;
+        } catch {
+          // ignore seek error
+        }
+      }
+      if (wasPlaying) {
+        video.play().catch(() => {
+          // keep graceful playback state without freezing user
+        });
+      }
+    };
+
+    video.addEventListener('loadedmetadata', pendingSwapHandler);
+  };
+
+  const onResizeDebounced = () => {
+    if (overlay.hidden || isExiting) return;
+    if (resizeTimer !== undefined) window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(handleViewportChange, 140);
   };
 
   const startIntro = () => {
     clearTimers();
+    clearPendingSwap();
     isExiting = false;
 
-    // Reveal overlay BEFORE loading/playing so Chromium/Safari immediately allocate video decode
+    // Reveal overlay and lock background scroll BEFORE assigning src so browsers allocate decode cleanly
+    lockBackgroundScroll();
     overlay.classList.remove('is-exiting');
     overlay.hidden = false;
     window.requestAnimationFrame(() => {
@@ -156,10 +289,14 @@ export function initVideoIntro(): void {
     if (progressFill) progressFill.style.transform = 'scaleX(0)';
     if (progressBar) progressBar.setAttribute('aria-valuenow', '0');
 
-    const desiredSrc = pickVideoSrc();
-    const isSameSrc = video.getAttribute('src') === desiredSrc;
+    const { width, height } = getViewportSize();
+    const asset = selectVideoAsset(width, height, sourceOptions);
+    activeBucket = asset.bucket;
+    video.setAttribute('poster', asset.poster);
+
+    const isSameSrc = video.getAttribute('src') === asset.src;
     if (!isSameSrc) {
-      video.src = desiredSrc;
+      video.src = asset.src;
     } else if (video.readyState >= 1) {
       try {
         video.currentTime = 0;
@@ -209,7 +346,6 @@ export function initVideoIntro(): void {
       }
     };
 
-    // Wait one tick when attaching a fresh src after overlay reveal so browsers decode reliably
     if (!isSameSrc) {
       window.requestAnimationFrame(triggerPlay);
     } else {
@@ -222,7 +358,6 @@ export function initVideoIntro(): void {
     video.muted = nextMuted;
     if (!nextMuted) {
       video.volume = 1;
-      // Ensure playback continues after manual user gesture to unmute
       if (video.paused && !video.ended) {
         video.play().catch(() => {});
       }
@@ -264,6 +399,8 @@ export function initVideoIntro(): void {
   video.addEventListener('playing', onPlaying);
   video.addEventListener('timeupdate', updateProgress);
   document.addEventListener('keydown', onKeyDown);
+  window.addEventListener('resize', onResizeDebounced);
+  window.addEventListener('orientationchange', onResizeDebounced);
 
   // Only load and autoplay the MP4 once per browser session
   if (!hasSeen()) {
@@ -272,6 +409,8 @@ export function initVideoIntro(): void {
 
   const cleanup = () => {
     clearTimers();
+    clearPendingSwap();
+    unlockBackgroundScroll();
     skipBtn?.removeEventListener('click', onSkip);
     muteBtn?.removeEventListener('click', onMuteToggle);
     replayBtn?.removeEventListener('click', onReplay);
@@ -280,6 +419,8 @@ export function initVideoIntro(): void {
     video.removeEventListener('playing', onPlaying);
     video.removeEventListener('timeupdate', updateProgress);
     document.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('resize', onResizeDebounced);
+    window.removeEventListener('orientationchange', onResizeDebounced);
   };
 
   window.addEventListener('pagehide', cleanup, { once: true });
