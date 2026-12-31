@@ -13,6 +13,7 @@ interface Props {
   canonicalPath?: string;
   jsonLd?: Record<string, unknown>[];
   ogImagePath?: string;
+  hasIntro?: boolean;
 }
 
 const {
@@ -22,6 +23,7 @@ const {
   canonicalPath = Astro.url.pathname,
   jsonLd = [],
   ogImagePath = '/images/solar-residential-hero.webp',
+  hasIntro = false,
 } = Astro.props;
 
 const canonicalUrl = buildCanonicalUrl(canonicalPath);
@@ -62,6 +64,70 @@ const ogImageUrl = `${baseUrl}${ogImagePath}`;
     {jsonLd.map((block) => (
       <script type="application/ld+json" set:html={safeJsonLd(block)} />
     ))}
+
+    {hasIntro && (
+      <>
+        <style is:inline>
+          html.intro-pending,
+          html.intro-pending body {
+            background: #07111c !important;
+            overflow: hidden !important;
+            overscroll-behavior: none !important;
+            height: 100% !important;
+          }
+
+          html.intro-pending body {
+            touch-action: none !important;
+          }
+
+          html.intro-pending .video-intro {
+            display: block !important;
+            opacity: 1 !important;
+            transition: none !important;
+          }
+
+          html.intro-pending .site-header,
+          html.intro-pending .cinema-hero,
+          html.intro-pending main > section,
+          html.intro-pending .site-footer,
+          html.intro-pending .whatsapp-fab {
+            visibility: hidden !important;
+          }
+        </style>
+        <script is:inline>
+          (function () {
+            try {
+              var reduced =
+                window.matchMedia &&
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+              if (reduced) return;
+
+              var seen = false;
+              try {
+                seen = window.sessionStorage.getItem('meera_solar_intro_video_seen') === '1';
+              } catch (e) {
+                seen = false;
+              }
+              if (seen) return;
+
+              var root = document.documentElement;
+              root.classList.add('intro-pending', 'intro-lock');
+
+              // Fail-safe so the site can never stay hidden if the intro module fails to load
+              window.__meeraIntroSafetyTimer = window.setTimeout(function () {
+                if (window.__meeraIntroMounted || window.__meeraIntroBootActive) return;
+                root.classList.remove('intro-pending', 'intro-lock');
+                if (document.body) document.body.classList.remove('intro-lock');
+                var el = document.getElementById('solar-video-intro');
+                if (el) el.hidden = true;
+              }, 6000);
+            } catch (e) {
+              // ignore and fall back to normal page render
+            }
+          })();
+        </script>
+      </>
+    )}
   </head>
   <body>
     <a href="#main-content" class="skip-link">Skip to main content</a>

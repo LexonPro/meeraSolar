@@ -21,6 +21,15 @@ export interface SelectedVideoAsset {
   poster: string;
 }
 
+interface MeeraIntroWindow extends Window {
+  __meeraIntroMounted?: boolean;
+  __meeraIntroBootActive?: boolean;
+  __meeraIntroSafetyTimer?: number;
+  __meeraIntroBootMaxTimer?: number;
+  __meeraIntroCleanupBoot?: () => void;
+  __meeraIntroOnAutoplayBlocked?: () => void;
+}
+
 /**
  * Picks the optimal encode from the exact same original footage for every device ratio:
  * - Portrait smartphones (<=540px wide, taller than wide): dedicated native 9:16 portrait video (720x1280)
@@ -65,6 +74,32 @@ export function initVideoIntro(): void {
 
   if (!overlay || !video) return;
 
+  const introWin = window as MeeraIntroWindow;
+  introWin.__meeraIntroMounted = true;
+  if (introWin.__meeraIntroSafetyTimer !== undefined) {
+    window.clearTimeout(introWin.__meeraIntroSafetyTimer);
+    introWin.__meeraIntroSafetyTimer = undefined;
+  }
+  if (typeof introWin.__meeraIntroCleanupBoot === 'function') {
+    introWin.__meeraIntroCleanupBoot();
+  }
+  if (introWin.__meeraIntroBootMaxTimer !== undefined) {
+    window.clearTimeout(introWin.__meeraIntroBootMaxTimer);
+    introWin.__meeraIntroBootMaxTimer = undefined;
+  }
+  introWin.__meeraIntroBootActive = false;
+
+  const wasSkippedEarly = overlay.dataset.introSkipRequested === '1';
+  const wasEndedEarly = video.dataset.introBootEnded === '1';
+  const wasErroredEarly = video.dataset.introBootError === '1';
+  const wasAutoplayBlockedEarly = video.dataset.introAutoplayBlocked === '1';
+  const wasBootstrapped = overlay.dataset.introBootActive === '1';
+  delete overlay.dataset.introSkipRequested;
+  delete overlay.dataset.introBootActive;
+  delete video.dataset.introBootEnded;
+  delete video.dataset.introBootError;
+  delete video.dataset.introAutoplayBlocked;
+
   const sourceOptions: VideoSourceOptions = {
     desktopSrc: video.dataset.srcDesktop || '/videos/solar-intro.mp4',
     mobileSrc: video.dataset.srcMobile || '/videos/solar-intro-mobile.mp4',
@@ -97,7 +132,7 @@ export function initVideoIntro(): void {
   };
 
   const unlockBackgroundScroll = () => {
-    document.documentElement.classList.remove('intro-lock');
+    document.documentElement.classList.remove('intro-pending', 'intro-lock');
     document.body.classList.remove('intro-lock');
     document.documentElement.style.overflow = '';
     document.body.style.overflow = '';
@@ -225,7 +260,7 @@ export function initVideoIntro(): void {
     video.pause();
 
     if (immediate) {
-      overlay.classList.remove('is-visible', 'is-exiting');
+      overlay.classList.remove('is-visible', 'is-instant', 'is-exiting');
       overlay.hidden = true;
       if (welcome) {
         welcome.classList.remove('is-active');
@@ -245,7 +280,7 @@ export function initVideoIntro(): void {
       return;
     }
 
-    overlay.classList.remove('is-visible');
+    overlay.classList.remove('is-visible', 'is-instant');
     overlay.classList.add('is-exiting');
 
     exitTimer = window.setTimeout(() => {
@@ -347,7 +382,7 @@ export function initVideoIntro(): void {
     }, WELCOME_HOLD_MS);
   };
 
-  const startIntro = () => {
+  const startIntro = (fromBootstrap = false) => {
     clearTimers();
     clearPendingSwap();
     isExiting = false;
@@ -362,10 +397,26 @@ export function initVideoIntro(): void {
     lockBackgroundScroll();
     overlay.classList.remove('is-exiting');
     overlay.hidden = false;
-    window.requestAnimationFrame(() => {
-      overlay.classList.add('is-visible');
-      skipBtn?.focus({ preventScroll: true });
-    });
+    if (fromBootstrap) {
+      overlay.classList.add('is-visible', 'is-instant');
+      // Force style commit at opacity: 1 before dropping intro-pending so zero flash or fade-in occurs
+      void overlay.offsetWidth;
+      document.documentElement.classList.remove('intro-pending');
+      window.requestAnimationFrame(() => {
+        if (!isExiting && !isWelcoming && !overlay.hidden) {
+          skipBtn?.focus({ preventScroll: true });
+        }
+      });
+    } else {
+      overlay.classList.remove('is-instant');
+      document.documentElement.classList.remove('intro-pending');
+      window.requestAnimationFrame(() => {
+        if (!isExiting && !isWelcoming && !overlay.hidden) {
+          overlay.classList.add('is-visible');
+          skipBtn?.focus({ preventScroll: true });
+        }
+      });
+    }
 
     // Always start muted for cross-browser autoplay compliance, no loop
     video.muted = true;
@@ -373,18 +424,17 @@ export function initVideoIntro(): void {
     video.loop = false;
     syncMuteUi(true);
 
-    if (progressFill) progressFill.style.transform = 'scaleX(0)';
-    if (progressBar) progressBar.setAttribute('aria-valuenow', '0');
-
     const { width, height } = getViewportSize();
     const asset = selectVideoAsset(width, height, sourceOptions);
     activeBucket = asset.bucket;
-    video.setAttribute('poster', asset.poster);
+    if (video.getAttribute('poster') !== asset.poster) {
+      video.setAttribute('poster', asset.poster);
+    }
 
     const isSameSrc = video.getAttribute('src') === asset.src;
     if (!isSameSrc) {
       video.src = asset.src;
-    } else if (video.readyState >= 1) {
+    } else if (!fromBootstrap && video.readyState >= 1) {
       try {
         video.currentTime = 0;
       } catch {
@@ -392,22 +442,39 @@ export function initVideoIntro(): void {
       }
     }
 
+    if (fromBootstrap && isSameSrc && video.currentTime > 0) {
+      updateProgress();
+    } else {
+      if (progressFill) progressFill.style.transform = 'scaleX(0)';
+      if (progressBar) progressBar.setAttribute('aria-valuenow', '0');
+    }
+
     // If media fails to start playing in time, fall back cleanly to the homepage
-    startTimer = window.setTimeout(() => {
-      if (video.paused && video.readyState < 2 && !isExiting) {
-        closeOverlay(false);
-      }
-    }, START_TIMEOUT_MS);
+    if (video.paused && video.readyState < 2) {
+      startTimer = window.setTimeout(() => {
+        if (video.paused && video.readyState < 2 && !isExiting) {
+          closeOverlay(false);
+        }
+      }, START_TIMEOUT_MS);
+    }
 
     // Defensive cap so users can never remain stuck if `ended` never fires
+    const elapsedMs = fromBootstrap && isSameSrc ? Math.max(0, video.currentTime * 1000) : 0;
+    const remainingCapMs = Math.max(1000, MAX_PLAY_TIMEOUT_MS - elapsedMs);
     maxTimer = window.setTimeout(() => {
       if (!overlay.hidden && !isExiting) {
         closeOverlay(false);
       }
-    }, MAX_PLAY_TIMEOUT_MS);
+    }, remainingCapMs);
 
     const triggerPlay = () => {
       if (isExiting || overlay.hidden) return;
+      if (fromBootstrap && isSameSrc && !video.paused && !video.ended) {
+        if (!rafId) {
+          rafId = window.requestAnimationFrame(updateProgress);
+        }
+        return;
+      }
       const playPromise = video.play();
       if (playPromise && typeof playPromise.then === 'function') {
         playPromise
@@ -433,7 +500,7 @@ export function initVideoIntro(): void {
       }
     };
 
-    if (!isSameSrc) {
+    if (!isSameSrc && !fromBootstrap) {
       window.requestAnimationFrame(triggerPlay);
     } else {
       triggerPlay();
@@ -454,6 +521,7 @@ export function initVideoIntro(): void {
 
   const onSkip = () => closeOverlay(false);
   const onWelcomeDismiss = () => closeOverlay(false);
+  introWin.__meeraIntroOnAutoplayBlocked = () => closeOverlay(false);
   const onEnded = () => {
     if (progressFill) progressFill.style.transform = 'scaleX(1)';
     if (progressBar) progressBar.setAttribute('aria-valuenow', '100');
@@ -503,11 +571,14 @@ export function initVideoIntro(): void {
   window.addEventListener('orientationchange', onResizeDebounced);
 
   // Only load and autoplay the MP4 once per browser session
-  if (!hasSeen()) {
-    startIntro();
+  if (wasSkippedEarly || wasEndedEarly || wasErroredEarly || wasAutoplayBlockedEarly) {
+    closeOverlay(true);
+  } else if (wasBootstrapped || !hasSeen()) {
+    startIntro(wasBootstrapped);
   }
 
   const cleanup = () => {
+    introWin.__meeraIntroOnAutoplayBlocked = undefined;
     clearTimers();
     clearPendingSwap();
     unlockBackgroundScroll();

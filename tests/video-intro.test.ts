@@ -1,9 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   selectVideoAsset,
   selectVideoBucket,
   type VideoSourceOptions,
 } from '../src/scripts/solar-animation';
+
+const ROOT = path.resolve(__dirname, '..');
 
 const OPTS: VideoSourceOptions = {
   desktopSrc: '/videos/solar-intro.mp4',
@@ -64,5 +68,33 @@ describe('Responsive video intro source selector', () => {
       expect(asset.src).toBe('/videos/solar-intro.mp4');
       expect(asset.poster).toBe('/videos/solar-intro-poster.webp');
     }
+  });
+});
+
+describe('Video intro zero-flash bootstrap', () => {
+  it('enables pre-paint intro locking only on the homepage with matching session key and fail-safe', () => {
+    const indexAstro = fs.readFileSync(path.join(ROOT, 'src/pages/index.astro'), 'utf8');
+    const layoutAstro = fs.readFileSync(path.join(ROOT, 'src/layouts/MainLayout.astro'), 'utf8');
+    const introAstro = fs.readFileSync(path.join(ROOT, 'src/components/SolarIntro.astro'), 'utf8');
+    const animTs = fs.readFileSync(path.join(ROOT, 'src/scripts/solar-animation.ts'), 'utf8');
+
+    expect(indexAstro).toContain('hasIntro={true}');
+    expect(layoutAstro).toContain('hasIntro = false');
+    expect(layoutAstro).toContain('html.intro-pending');
+    expect(layoutAstro).toContain('prefers-reduced-motion: reduce');
+    expect(layoutAstro).toContain('meera_solar_intro_video_seen');
+    expect(layoutAstro).toContain('__meeraIntroSafetyTimer');
+
+    // Avoid hardcoded desktop poster fetch on mobile portrait / repeat / reduced-motion visits
+    expect(introAstro).not.toMatch(/<video[\s\S]*?\n\s+poster="/);
+    expect(introAstro).toContain('data-poster-desktop="/videos/solar-intro-poster.webp"');
+    expect(introAstro).toContain('data-poster-portrait="/videos/solar-intro-poster-portrait-v2.webp"');
+    expect(introAstro).toContain('is-instant');
+    expect(introAstro).toContain('__meeraIntroCleanupBoot');
+
+    // Module script claims ownership and cleans up intro-pending without resetting bootstrapped playback
+    expect(animTs).toContain('__meeraIntroMounted = true');
+    expect(animTs).toContain("classList.remove('intro-pending', 'intro-lock')");
+    expect(animTs).toContain('startIntro(wasBootstrapped)');
   });
 });

@@ -30,7 +30,6 @@ const { ctaHref = '#enquiry' } = Astro.props;
     disablepictureinpicture
     disableRemotePlayback
     preload="none"
-    poster="/videos/solar-intro-poster.webp"
     data-poster-desktop="/videos/solar-intro-poster.webp"
     data-poster-portrait="/videos/solar-intro-poster-portrait-v2.webp"
     data-src-desktop="/videos/solar-intro.mp4"
@@ -165,6 +164,115 @@ const { ctaHref = '#enquiry' } = Astro.props;
   </div>
 </div>
 
+<script is:inline>
+  (function () {
+    var root = document.documentElement;
+    if (!root.classList.contains('intro-pending')) return;
+
+    var overlay = document.getElementById('solar-video-intro');
+    var video = document.getElementById('solar-intro-video');
+    if (!overlay || !video) {
+      root.classList.remove('intro-pending', 'intro-lock');
+      if (document.body) document.body.classList.remove('intro-lock');
+      return;
+    }
+
+    var skipBtn = overlay.querySelector('[data-video-skip]');
+    window.__meeraIntroBootActive = true;
+    overlay.dataset.introBootActive = '1';
+
+    if (document.body) document.body.classList.add('intro-lock');
+    overlay.hidden = false;
+    overlay.classList.add('is-visible', 'is-instant');
+
+    var w = window.innerWidth || root.clientWidth || 1280;
+    var h = window.innerHeight || root.clientHeight || 720;
+    var isPortrait = h > w && w <= 540;
+    var isMobileLandscape = w >= h && h <= 520 && w <= 1000;
+    var src = isPortrait
+      ? video.dataset.srcPortrait || '/videos/solar-intro-portrait-v2.mp4'
+      : isMobileLandscape
+        ? video.dataset.srcMobile || '/videos/solar-intro-mobile.mp4'
+        : video.dataset.srcDesktop || '/videos/solar-intro.mp4';
+    var poster = isPortrait
+      ? video.dataset.posterPortrait || '/videos/solar-intro-poster-portrait-v2.webp'
+      : video.dataset.posterDesktop || '/videos/solar-intro-poster.webp';
+
+    video.setAttribute('poster', poster);
+    video.muted = true;
+    video.defaultMuted = true;
+    video.loop = false;
+    video.src = src;
+
+    function finishEarly() {
+      try {
+        window.sessionStorage.setItem('meera_solar_intro_video_seen', '1');
+      } catch (e) {
+        // ignore storage errors in restricted browsing modes
+      }
+      if (window.__meeraIntroBootMaxTimer !== undefined) {
+        window.clearTimeout(window.__meeraIntroBootMaxTimer);
+        window.__meeraIntroBootMaxTimer = undefined;
+      }
+      window.__meeraIntroBootActive = false;
+      if (typeof video.pause === 'function') video.pause();
+      overlay.classList.remove('is-visible', 'is-instant', 'is-exiting');
+      overlay.hidden = true;
+      root.classList.remove('intro-pending', 'intro-lock');
+      if (document.body) document.body.classList.remove('intro-lock');
+    }
+
+    function onBootEnded() {
+      video.dataset.introBootEnded = '1';
+      if (!window.__meeraIntroMounted) finishEarly();
+    }
+
+    function onBootError() {
+      video.dataset.introBootError = '1';
+      if (!window.__meeraIntroMounted) finishEarly();
+    }
+
+    function onBootSkip() {
+      overlay.dataset.introSkipRequested = '1';
+      if (!window.__meeraIntroMounted) finishEarly();
+    }
+
+    video.addEventListener('ended', onBootEnded);
+    video.addEventListener('error', onBootError);
+    if (skipBtn) skipBtn.addEventListener('click', onBootSkip);
+
+    window.__meeraIntroCleanupBoot = function () {
+      video.removeEventListener('ended', onBootEnded);
+      video.removeEventListener('error', onBootError);
+      if (skipBtn) skipBtn.removeEventListener('click', onBootSkip);
+      if (window.__meeraIntroBootMaxTimer !== undefined) {
+        window.clearTimeout(window.__meeraIntroBootMaxTimer);
+        window.__meeraIntroBootMaxTimer = undefined;
+      }
+      window.__meeraIntroBootActive = false;
+      window.__meeraIntroCleanupBoot = undefined;
+    };
+
+    window.__meeraIntroBootMaxTimer = window.setTimeout(function () {
+      if (!window.__meeraIntroMounted) finishEarly();
+    }, 14000);
+
+    var playPromise = video.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(function (err) {
+        if (err && err.name === 'NotAllowedError') {
+          video.dataset.introAutoplayBlocked = '1';
+          if (typeof window.__meeraIntroOnAutoplayBlocked === 'function') {
+            window.__meeraIntroOnAutoplayBlocked();
+          } else if (!window.__meeraIntroMounted) {
+            finishEarly();
+          }
+        }
+      });
+    }
+  })();
+</script>
+
 <!-- ========================================================================
      2. PERMANENT HOMEPAGE HERO (preserved intact for SEO, LCP, no-JS & reduced motion)
      ======================================================================== -->
@@ -281,6 +389,10 @@ const { ctaHref = '#enquiry' } = Astro.props;
 
   .video-intro.is-visible {
     opacity: 1;
+  }
+
+  .video-intro.is-instant {
+    transition: none;
   }
 
   .video-intro.is-exiting {
