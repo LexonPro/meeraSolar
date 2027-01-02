@@ -1,0 +1,748 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import { applyPublicCacheHeaders, getSiteSettings } from '../lib/content';
+import { buildBreadcrumbJsonLd, buildLocalBusinessJsonLd } from '../lib/seo';
+
+applyPublicCacheHeaders(Astro.response.headers);
+const { settings } = await getSiteSettings();
+
+const jsonLd = [
+  buildLocalBusinessJsonLd(settings.business, settings.social),
+  buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    { name: 'Track Installation', path: '/track-installation' },
+  ]),
+];
+---
+
+<MainLayout
+  title={`Track Solar Installation | ${settings.business.name}`}
+  description="Securely verify your Meera Solar tracking ID and registered mobile number or email to view real-time installation stages, timelines, and approved progress photos."
+  settings={settings}
+  canonicalPath="/track-installation"
+  jsonLd={jsonLd}
+>
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Track Installation</span>
+      </nav>
+      <h1>Track Your Solar Installation</h1>
+      <p class="lead">
+        Enter your tracking ID and registered mobile number or email. For your privacy,
+        installation details and progress photos are shown only after secure verification.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container trk-wrap">
+      <!-- Feedback Banner -->
+      <div id="trk-feedback" class="alert" role="status" aria-live="polite" hidden></div>
+
+      <!-- Verification Card (shown whenever no verified session is active) -->
+      <div id="trk-auth-card" class="trk-card">
+        <div class="trk-card__head">
+          <span class="badge badge--navy">Secure Verification</span>
+          <h2>Verify ownership to continue</h2>
+          <p class="field-hint">
+            A tracking ID alone never reveals customer records. Your one-time verification code expires in 10 minutes.
+          </p>
+        </div>
+
+        <form id="trk-request-form" class="stack-md" novalidate>
+          <div class="field">
+            <label for="trk-id-input">Tracking ID *</label>
+            <input
+              id="trk-id-input"
+              name="tracking_id"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="MS-XXXX-XXXX-XXXX"
+              maxlength="17"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="trk-contact-input">Registered Mobile Number or Email *</label>
+            <input
+              id="trk-contact-input"
+              name="contact"
+              type="text"
+              autocomplete="email"
+              placeholder="e.g. 9876543210 or name@example.com"
+              maxlength="160"
+              required
+            />
+          </div>
+          <button type="submit" class="btn btn--primary" id="trk-req-btn">
+            Send verification code
+          </button>
+        </form>
+
+        <form id="trk-verify-form" class="stack-md trk-step2" hidden novalidate>
+          <hr class="divider" />
+          <p class="field-hint">
+            Enter the 6-digit verification code sent to your registered contact.
+          </p>
+          <div class="field">
+            <label for="trk-otp-input">6-Digit Verification Code *</label>
+            <input
+              id="trk-otp-input"
+              name="code"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              placeholder="000000"
+              maxlength="6"
+              required
+              class="tabular"
+            />
+          </div>
+          <div class="trk-actions">
+            <button type="submit" class="btn btn--primary" id="trk-ver-btn">
+              Verify &amp; view status
+            </button>
+            <button type="button" class="btn btn--outline btn--sm" id="trk-reset-btn">
+              Change details
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Verified Customer Tracking Dashboard (strictly empty & hidden until session verified) -->
+      <div id="trk-dashboard" hidden>
+        <div class="trk-summary-card">
+          <div class="trk-summary-top">
+            <div>
+              <span class="badge badge--navy tabular" id="trk-dash-id">—</span>
+              <span class="badge badge--amber" id="trk-dash-status" style="margin-left:0.4rem;">—</span>
+              <span class="badge badge--danger" id="trk-dash-delayed" hidden style="margin-left:0.4rem;">Delayed / Schedule Updated</span>
+              <h2 id="trk-dash-title" style="margin-top:0.65rem;">Solar Installation</h2>
+              <p id="trk-dash-loc" class="field-hint" style="margin-top:0.2rem;"></p>
+            </div>
+            <button type="button" class="btn btn--outline btn--sm" id="trk-logout-btn">
+              Sign out
+            </button>
+          </div>
+
+          <dl class="trk-facts">
+            <div>
+              <dt>Current Stage</dt>
+              <dd id="trk-dash-stage">—</dd>
+            </div>
+            <div>
+              <dt>Estimated Completion</dt>
+              <dd id="trk-dash-eta" class="tabular">To be confirmed</dd>
+            </div>
+            <div>
+              <dt>System</dt>
+              <dd id="trk-dash-sys">—</dd>
+            </div>
+            <div>
+              <dt>Last Updated</dt>
+              <dd id="trk-dash-updated" class="tabular">—</dd>
+            </div>
+          </dl>
+
+          <div id="trk-dash-summary-wrap" class="trk-note-box" hidden>
+            <strong>Latest Customer Update</strong>
+            <p id="trk-dash-summary"></p>
+          </div>
+        </div>
+
+        <!-- 7-Stage Vertical Progress Timeline -->
+        <div class="trk-card" style="margin-top:1.5rem;">
+          <h2 style="font-size:1.3rem;">Installation Progress Timeline</h2>
+          <ol id="trk-timeline" class="trk-timeline" aria-label="Seven-stage installation timeline"></ol>
+        </div>
+
+        <!-- Approved Progress Photographs -->
+        <div class="trk-card" style="margin-top:1.5rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <h2 style="font-size:1.3rem;">Progress Photographs</h2>
+            <span class="field-hint">Private signed links refresh automatically for 5 minutes.</span>
+          </div>
+          <div id="trk-photos" class="trk-photos"></div>
+          <p id="trk-photos-empty" class="field-hint" hidden style="margin-top:0.75rem;">
+            No customer-visible progress photographs have been shared yet.
+          </p>
+        </div>
+
+        <p class="field-hint" id="trk-session-note" style="margin-top:1rem; text-align:center;"></p>
+      </div>
+
+      <!-- Loading state -->
+      <div id="trk-loading" class="trk-loading" hidden aria-live="polite">
+        Checking verification session…
+      </div>
+
+      <!-- Support strip -->
+      <div class="trk-help">
+        <p>
+          Need help locating your tracking ID? Call us on{' '}
+          <a href={`tel:${settings.business.phoneHref}`} class="tabular text-link">
+            {settings.business.phone}
+          </a>{' '}
+          or{' '}
+          <a href="/contact#enquiry-form" class="text-link">contact our team</a>.
+        </p>
+      </div>
+    </div>
+  </section>
+</MainLayout>
+
+<script>
+  interface MilestoneData {
+    id: string;
+    stage: string;
+    stage_order: number;
+    title: string;
+    customer_description: string;
+    completion_status: 'pending' | 'in_progress' | 'completed' | 'on_hold';
+    completed_at: string | null;
+  }
+
+  interface PhotoData {
+    milestone_id: string | null;
+    url: string;
+    alt_text: string;
+    caption: string;
+    image_category: string;
+    uploaded_at: string;
+  }
+
+  interface SessionPayload {
+    tracking_id: string;
+    project: {
+      title: string;
+      location: string;
+      system_type: string;
+      project_category: string;
+      capacity_kw: number | null;
+    };
+    current_stage: string;
+    overall_status: string;
+    is_delayed: boolean;
+    expected_completion_date: string | null;
+    customer_summary: string;
+    updated_at: string;
+    session_expires_at: string;
+    milestones: MilestoneData[];
+    photos: PhotoData[];
+  }
+
+  const STAGE_LABELS: Record<string, string> = {
+    enquiry_received: 'Enquiry received',
+    site_inspection: 'Site inspection',
+    quotation_approval: 'Quotation approval',
+    material_procurement: 'Material procurement',
+    installation: 'Installation',
+    testing_and_commissioning: 'Testing and commissioning',
+    project_completed: 'Project completed',
+  };
+
+  const STATUS_LABELS: Record<string, string> = {
+    pending: 'Pending',
+    in_progress: 'In progress',
+    completed: 'Completed',
+    on_hold: 'On hold',
+  };
+
+  const feedback = document.getElementById('trk-feedback') as HTMLElement;
+  const authCard = document.getElementById('trk-auth-card') as HTMLElement;
+  const dashboard = document.getElementById('trk-dashboard') as HTMLElement;
+  const loadingEl = document.getElementById('trk-loading') as HTMLElement;
+
+  const reqForm = document.getElementById('trk-request-form') as HTMLFormElement;
+  const reqBtn = document.getElementById('trk-req-btn') as HTMLButtonElement;
+  const idInput = document.getElementById('trk-id-input') as HTMLInputElement;
+  const contactInput = document.getElementById('trk-contact-input') as HTMLInputElement;
+
+  const verForm = document.getElementById('trk-verify-form') as HTMLFormElement;
+  const verBtn = document.getElementById('trk-ver-btn') as HTMLButtonElement;
+  const otpInput = document.getElementById('trk-otp-input') as HTMLInputElement;
+  const resetBtn = document.getElementById('trk-reset-btn') as HTMLButtonElement;
+  const logoutBtn = document.getElementById('trk-logout-btn') as HTMLButtonElement;
+
+  const dashId = document.getElementById('trk-dash-id') as HTMLElement;
+  const dashStatus = document.getElementById('trk-dash-status') as HTMLElement;
+  const dashDelayed = document.getElementById('trk-dash-delayed') as HTMLElement;
+  const dashTitle = document.getElementById('trk-dash-title') as HTMLElement;
+  const dashLoc = document.getElementById('trk-dash-loc') as HTMLElement;
+  const dashStage = document.getElementById('trk-dash-stage') as HTMLElement;
+  const dashEta = document.getElementById('trk-dash-eta') as HTMLElement;
+  const dashSys = document.getElementById('trk-dash-sys') as HTMLElement;
+  const dashUpdated = document.getElementById('trk-dash-updated') as HTMLElement;
+  const dashSummaryWrap = document.getElementById('trk-dash-summary-wrap') as HTMLElement;
+  const dashSummary = document.getElementById('trk-dash-summary') as HTMLElement;
+  const timelineEl = document.getElementById('trk-timeline') as HTMLOListElement;
+  const photosEl = document.getElementById('trk-photos') as HTMLElement;
+  const photosEmpty = document.getElementById('trk-photos-empty') as HTMLElement;
+  const sessionNote = document.getElementById('trk-session-note') as HTMLElement;
+
+  let verifiedTrackingId = '';
+  let verifiedContact = '';
+
+  function showMsg(type: 'success' | 'error' | 'info', text: string) {
+    feedback.hidden = false;
+    feedback.className = `alert alert--${type}`;
+    feedback.textContent = text;
+  }
+
+  function clearMsg() {
+    feedback.hidden = true;
+    feedback.textContent = '';
+  }
+
+  function formatDate(iso: string | null): string {
+    if (!iso) return 'To be confirmed';
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return iso;
+    return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function formatDateTime(iso: string): string {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return iso;
+    return dt.toLocaleString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  function renderDashboard(data: SessionPayload) {
+    authCard.hidden = true;
+    loadingEl.hidden = true;
+    dashboard.hidden = false;
+
+    dashId.textContent = data.tracking_id;
+    dashStatus.textContent = STATUS_LABELS[data.overall_status] || data.overall_status;
+    dashStatus.className =
+      data.overall_status === 'completed'
+        ? 'badge badge--success'
+        : data.overall_status === 'on_hold'
+          ? 'badge badge--danger'
+          : 'badge badge--amber';
+    dashDelayed.hidden = !data.is_delayed;
+    dashTitle.textContent = data.project.title;
+    dashLoc.textContent = data.project.location;
+    dashStage.textContent = STAGE_LABELS[data.current_stage] || data.current_stage;
+    dashEta.textContent = formatDate(data.expected_completion_date);
+    const sysParts = [data.project.project_category, data.project.system_type].filter(Boolean);
+    if (data.project.capacity_kw !== null) sysParts.push(`${data.project.capacity_kw} kW`);
+    dashSys.textContent = sysParts.join(' · ') || 'Solar System';
+    dashUpdated.textContent = formatDateTime(data.updated_at);
+
+    if (data.customer_summary) {
+      dashSummaryWrap.hidden = false;
+      dashSummary.textContent = data.customer_summary;
+    } else {
+      dashSummaryWrap.hidden = true;
+    }
+
+    timelineEl.replaceChildren();
+    for (const ms of data.milestones) {
+      const li = document.createElement('li');
+      const isCurrent = ms.stage === data.current_stage && ms.completion_status !== 'completed';
+      li.className = `trk-step trk-step--${ms.completion_status}${isCurrent ? ' is-current' : ''}`;
+
+      const dot = document.createElement('span');
+      dot.className = 'trk-step__dot';
+      dot.setAttribute('aria-hidden', 'true');
+      dot.textContent = ms.completion_status === 'completed' ? '✓' : String(ms.stage_order);
+
+      const content = document.createElement('div');
+      content.className = 'trk-step__content';
+
+      const head = document.createElement('div');
+      head.className = 'trk-step__head';
+      const title = document.createElement('strong');
+      title.textContent = ms.title;
+      const badge = document.createElement('span');
+      badge.className =
+        ms.completion_status === 'completed'
+          ? 'badge badge--success'
+          : ms.completion_status === 'on_hold'
+            ? 'badge badge--danger'
+            : ms.completion_status === 'in_progress'
+              ? 'badge badge--amber'
+              : 'badge';
+      badge.textContent = STATUS_LABELS[ms.completion_status] || ms.completion_status;
+      head.append(title, badge);
+      content.appendChild(head);
+
+      if (ms.completed_at) {
+        const dt = document.createElement('p');
+        dt.className = 'field-hint tabular';
+        dt.textContent = `Completed ${formatDateTime(ms.completed_at)}`;
+        content.appendChild(dt);
+      }
+      if (ms.customer_description) {
+        const desc = document.createElement('p');
+        desc.className = 'trk-step__desc';
+        desc.textContent = ms.customer_description;
+        content.appendChild(desc);
+      }
+
+      li.append(dot, content);
+      timelineEl.appendChild(li);
+    }
+
+    photosEl.replaceChildren();
+    if (data.photos.length === 0) {
+      photosEmpty.hidden = false;
+    } else {
+      photosEmpty.hidden = true;
+      for (const ph of data.photos) {
+        const fig = document.createElement('figure');
+        fig.className = 'trk-photo';
+        const img = document.createElement('img');
+        img.src = ph.url;
+        img.alt = ph.alt_text;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        fig.appendChild(img);
+        const cap = document.createElement('figcaption');
+        cap.className = 'photo-caption';
+        cap.textContent = `${ph.caption || ph.alt_text} · ${formatDate(ph.uploaded_at)}`;
+        fig.appendChild(cap);
+        photosEl.appendChild(fig);
+      }
+    }
+
+    sessionNote.textContent = `Secure session active until ${formatDateTime(data.session_expires_at)}.`;
+  }
+
+  async function tryResumeSession(showExpiryMessage = false) {
+    loadingEl.hidden = false;
+    try {
+      const res = await fetch('/api/tracking/session', { credentials: 'same-origin' });
+      if (res.status === 401) {
+        loadingEl.hidden = true;
+        dashboard.hidden = true;
+        authCard.hidden = false;
+        if (showExpiryMessage) {
+          showMsg('info', 'Your verification session expired. Please verify again.');
+        }
+        return false;
+      }
+      if (!res.ok) {
+        loadingEl.hidden = true;
+        authCard.hidden = false;
+        showMsg('error', 'Unable to load installation tracking right now. Please retry.');
+        return false;
+      }
+      const data = (await res.json()) as SessionPayload;
+      clearMsg();
+      renderDashboard(data);
+      return true;
+    } catch {
+      loadingEl.hidden = true;
+      authCard.hidden = false;
+      showMsg('error', 'Network error while checking your session.');
+      return false;
+    }
+  }
+
+  reqForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearMsg();
+    const tid = idInput.value.trim().toUpperCase();
+    const ct = contactInput.value.trim();
+    if (!tid || !ct) {
+      showMsg('error', 'Enter both your tracking ID and registered mobile number or email.');
+      return;
+    }
+    reqBtn.disabled = true;
+    try {
+      const res = await fetch('/api/tracking/request-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tracking_id: tid, contact: ct }),
+      });
+      const data = (await res.json().catch(() => null)) as { message?: string; error?: string } | null;
+      if (!res.ok) {
+        showMsg('error', data?.error || 'Could not request a verification code.');
+        return;
+      }
+      verifiedTrackingId = tid;
+      verifiedContact = ct;
+      verForm.hidden = false;
+      idInput.disabled = true;
+      contactInput.disabled = true;
+      reqBtn.hidden = true;
+      otpInput.focus();
+      showMsg('info', data?.message || 'If the details match, a verification code has been issued.');
+    } catch {
+      showMsg('error', 'Network error. Please try again.');
+    } finally {
+      reqBtn.disabled = false;
+    }
+  });
+
+  verForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearMsg();
+    const code = otpInput.value.trim();
+    if (!/^\d{6}$/.test(code)) {
+      showMsg('error', 'Enter the 6-digit numeric verification code.');
+      return;
+    }
+    verBtn.disabled = true;
+    try {
+      const res = await fetch('/api/tracking/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          tracking_id: verifiedTrackingId,
+          contact: verifiedContact,
+          code,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        showMsg('error', data?.error || 'Verification failed. Please check your details and code.');
+        return;
+      }
+      otpInput.value = '';
+      await tryResumeSession(false);
+    } catch {
+      showMsg('error', 'Network error during verification. Please retry.');
+    } finally {
+      verBtn.disabled = false;
+    }
+  });
+
+  resetBtn.addEventListener('click', () => {
+    verForm.hidden = true;
+    idInput.disabled = false;
+    contactInput.disabled = false;
+    reqBtn.hidden = false;
+    otpInput.value = '';
+    clearMsg();
+  });
+
+  logoutBtn.addEventListener('click', async () => {
+    logoutBtn.disabled = true;
+    try {
+      await fetch('/api/tracking/logout', { method: 'POST', credentials: 'same-origin' });
+    } finally {
+      logoutBtn.disabled = false;
+      dashboard.hidden = true;
+      authCard.hidden = false;
+      verForm.hidden = true;
+      idInput.disabled = false;
+      contactInput.disabled = false;
+      reqBtn.hidden = false;
+      showMsg('info', 'You have signed out of installation tracking.');
+    }
+  });
+
+  tryResumeSession(false);
+</script>
+
+<style>
+  .trk-wrap {
+    max-width: 820px;
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .trk-card,
+  .trk-summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem;
+  }
+
+  .trk-card__head {
+    margin-bottom: 1.25rem;
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .trk-card__head h2 {
+    font-size: 1.35rem;
+  }
+
+  .trk-step2 {
+    margin-top: 1.25rem;
+  }
+
+  .trk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .trk-summary-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .trk-facts {
+    margin: 1.25rem 0 0;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .trk-facts dt {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--teal);
+  }
+
+  .trk-facts dd {
+    margin: 0.25rem 0 0;
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  .trk-note-box {
+    margin-top: 1.25rem;
+    padding: 1rem;
+    border-radius: var(--radius-md);
+    background: var(--surface-warm);
+    border-left: 3px solid var(--amber);
+    font-size: 0.92rem;
+  }
+
+  .trk-note-box p {
+    margin-top: 0.35rem;
+    color: var(--text-muted);
+    white-space: pre-wrap;
+  }
+
+  .trk-timeline {
+    list-style: none;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0;
+  }
+
+  :global(.trk-step) {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 1rem;
+    padding-bottom: 1.25rem;
+  }
+
+  :global(.trk-step:not(:last-child)::before) {
+    content: '';
+    position: absolute;
+    left: 16px;
+    top: 32px;
+    bottom: 0;
+    width: 2px;
+    background: var(--border-strong);
+  }
+
+  :global(.trk-step--completed:not(:last-child)::before) {
+    background: var(--teal);
+  }
+
+  :global(.trk-step__dot) {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 0.85rem;
+    font-weight: 800;
+    background: var(--surface-warm);
+    border: 2px solid var(--border-strong);
+    color: var(--text-muted);
+    z-index: 1;
+  }
+
+  :global(.trk-step--completed .trk-step__dot) {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #fff;
+  }
+
+  :global(.trk-step--in_progress .trk-step__dot),
+  :global(.trk-step.is-current .trk-step__dot) {
+    background: var(--amber);
+    border-color: var(--amber);
+    color: var(--navy);
+  }
+
+  :global(.trk-step--on_hold .trk-step__dot) {
+    background: #8b2620;
+    border-color: #8b2620;
+    color: #fff;
+  }
+
+  :global(.trk-step__head) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--navy);
+  }
+
+  :global(.trk-step__desc) {
+    margin-top: 0.3rem;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    white-space: pre-wrap;
+  }
+
+  .trk-photos {
+    margin-top: 1rem;
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+
+  :global(.trk-photo) {
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--surface-warm);
+  }
+
+  :global(.trk-photo img) {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  :global(.trk-photo figcaption) {
+    padding: 0.5rem 0.65rem;
+  }
+
+  .trk-loading {
+    text-align: center;
+    padding: 2rem;
+    color: var(--text-muted);
+  }
+
+  .trk-help {
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+</style>
