@@ -183,4 +183,51 @@ describe('Security & RLS schema static checks', () => {
     expect(sql05).toContain("p.status = 'published'");
     expect(sql05).toContain("p.project_status = 'completed'");
   });
+
+  it('enforces Feature 3 tracking RLS, private installation-media bucket, zero-anon access, and zero sensitive logging', () => {
+    const sql06 = fs.readFileSync(
+      path.join(ROOT, 'supabase/migrations/0006_installation_tracking.sql'),
+      'utf8'
+    );
+    // Reuses existing projects & media tables without duplicating or dropping them
+    expect(sql06).toContain('alter table public.media');
+    expect(sql06).not.toMatch(/\bcreate\s+table\b[\s\S]{0,40}public\.(projects|media)\b/i);
+    expect(sql06).not.toMatch(/\b(drop\s+table|truncate|delete\s+from)\b/i);
+    // Enables RLS on all 6 tracking tables
+    for (const table of [
+      'installation_tracking',
+      'installation_milestones',
+      'installation_audit_logs',
+      'installation_verification_challenges',
+      'installation_tracking_sessions',
+      'installation_notifications',
+    ]) {
+      expect(sql06).toContain(`alter table public.${table} enable row level security;`);
+    }
+    // Zero anon access policies on any tracking table
+    expect(sql06).not.toMatch(/on public\.installation_[\s\S]{0,160}to anon/i);
+    // Atomic enquiry conversion RPC restricted to service_role only
+    expect(sql06).toContain('grant execute on function public.create_installation_from_enquiry');
+    expect(sql06).toContain('to service_role;');
+    // Private storage bucket for customer progress photographs (public = false)
+    expect(sql06).toMatch(/'installation-media',\s*'installation-media',\s*false/);
+    // Zero unsafe innerHTML in customer tracking page
+    const trackPage = fs.readFileSync(
+      path.join(ROOT, 'src/pages/track-installation.astro'),
+      'utf8'
+    );
+    expect(trackPage).not.toMatch(/\.innerHTML\s*=/);
+    // Zero console logging inside tracking security/notification/API modules
+    for (const rel of [
+      'src/lib/tracking-security.ts',
+      'src/lib/tracking-notifications.ts',
+      'src/lib/tracking-media.ts',
+      'src/pages/api/tracking/request-code.ts',
+      'src/pages/api/tracking/verify.ts',
+      'src/pages/api/tracking/session.ts',
+    ]) {
+      const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      expect(code).not.toMatch(/console\.(log|info|warn|error|debug)\s*\(/);
+    }
+  });
 });
