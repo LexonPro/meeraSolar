@@ -1,0 +1,500 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+const isOwner = Astro.locals.admin?.role === 'owner';
+---
+
+<AdminLayout title="Quotations">
+  <div id="aq-feedback" class="alert feedback-banner" hidden role="status"></div>
+
+  <div class="panel" data-is-owner={isOwner ? 'true' : 'false'}>
+    <div class="panel__header">
+      <h2>Customer Quotations</h2>
+      <div class="toolbar">
+        <input type="search" id="aq-search" placeholder="Search quote #, name, phone…" aria-label="Search quotations" />
+        <select id="aq-status" aria-label="Filter by status">
+          <option value="all">All statuses</option>
+          <option value="submitted">Submitted</option>
+          <option value="under_review">Under Review</option>
+          <option value="sent">Sent</option>
+          <option value="accepted">Accepted</option>
+          <option value="rejected">Rejected</option>
+          <option value="expired">Expired</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <input type="date" id="aq-from" aria-label="From date" />
+        <input type="date" id="aq-to" aria-label="To date" />
+        <button type="button" class="btn btn--outline btn--sm" id="aq-export-btn">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Quotation #</th>
+            <th>Date</th>
+            <th>Customer</th>
+            <th>System</th>
+            <th>Grand Total</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="aq-tbody">
+          <tr><td colspan="7" class="empty-state">Loading quotations…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pagination">
+      <span id="aq-summary">0 quotations</span>
+      <div style="display:flex; gap:0.5rem;">
+        <button type="button" class="btn btn--outline btn--sm" id="aq-prev" disabled>Previous</button>
+        <button type="button" class="btn btn--outline btn--sm" id="aq-next" disabled>Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quotation Detail Dialog -->
+  <dialog id="aq-dialog" class="admin-dialog" style="width:min(780px,95vw);" aria-labelledby="aq-dialog-title">
+    <div class="dialog__head">
+      <h3 id="aq-dialog-title">Quotation Details</h3>
+      <button type="button" class="btn btn--outline btn--sm" id="aq-dialog-close">Close</button>
+    </div>
+    <div class="dialog__body" id="aq-dialog-body"></div>
+    <div class="dialog__foot" id="aq-dialog-foot"></div>
+  </dialog>
+</AdminLayout>
+
+<script>
+  interface QuotationListItem {
+    id: string;
+    quotation_number: string;
+    customer_name: string;
+    customer_phone: string;
+    customer_city: string;
+    system_type: string;
+    grand_total: number;
+    valid_until: string;
+    status: string;
+    created_at: string;
+  }
+
+  interface DetailPayload {
+    quotation: QuotationListItem & {
+      customer_email: string | null;
+      customer_address: string;
+      customer_state: string;
+      customer_pincode: string;
+      subtotal: number;
+      installation_charges: number;
+      transportation_charges: number;
+      extra_charges_total: number;
+      discount_amount: number;
+      taxable_amount: number;
+      tax_amount: number;
+      customer_notes: string;
+      admin_notes: string;
+      pdf_version: number;
+    };
+    items: Array<{
+      product_name_snapshot: string;
+      sku_snapshot: string;
+      unit_snapshot: string;
+      quantity: number;
+      unit_price_snapshot: number;
+      line_total: number;
+    }>;
+    auditLogs: Array<{
+      event_type: string;
+      old_status: string | null;
+      new_status: string | null;
+      actor_type: string;
+      created_at: string;
+    }>;
+    allowedNextStatuses: string[];
+  }
+
+  const tbody = document.getElementById('aq-tbody') as HTMLTableSectionElement;
+  const isOwner = document.querySelector<HTMLElement>('[data-is-owner]')?.dataset.isOwner === 'true';
+  const feedback = document.getElementById('aq-feedback') as HTMLElement;
+  const searchInput = document.getElementById('aq-search') as HTMLInputElement;
+  const statusSelect = document.getElementById('aq-status') as HTMLSelectElement;
+  const fromInput = document.getElementById('aq-from') as HTMLInputElement;
+  const toInput = document.getElementById('aq-to') as HTMLInputElement;
+  const summaryEl = document.getElementById('aq-summary') as HTMLElement;
+  const prevBtn = document.getElementById('aq-prev') as HTMLButtonElement;
+  const nextBtn = document.getElementById('aq-next') as HTMLButtonElement;
+
+  const dialog = document.getElementById('aq-dialog') as HTMLDialogElement;
+  const dialogBody = document.getElementById('aq-dialog-body') as HTMLElement;
+  const dialogFoot = document.getElementById('aq-dialog-foot') as HTMLElement;
+  const dialogTitle = document.getElementById('aq-dialog-title') as HTMLElement;
+
+  let page = 1;
+  let totalPages = 1;
+  let searchTimer: number | undefined;
+
+  const badgeClass: Record<string, string> = {
+    submitted: 'badge badge--amber',
+    under_review: 'badge badge--navy',
+    sent: 'badge badge--navy',
+    accepted: 'badge badge--success',
+    rejected: 'badge badge--error',
+    expired: 'badge',
+    cancelled: 'badge',
+  };
+
+  function showMsg(type: 'success' | 'error', text: string) {
+    feedback.hidden = false;
+    feedback.className = `alert alert--${type} feedback-banner`;
+    feedback.textContent = text;
+  }
+
+  function formatInr(v: number) {
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(v);
+  }
+
+  function infoLine(label: string, val: string): HTMLElement {
+    const d = document.createElement('div');
+    const lbl = document.createElement('div');
+    lbl.className = 'field-hint';
+    lbl.style.fontWeight = '700';
+    lbl.style.textTransform = 'uppercase';
+    lbl.textContent = label;
+    const v = document.createElement('div');
+    v.style.whiteSpace = 'pre-wrap';
+    v.textContent = val;
+    d.append(lbl, v);
+    return d;
+  }
+
+  async function openDetail(id: string) {
+    dialogBody.replaceChildren();
+    dialogFoot.replaceChildren();
+    dialogBody.textContent = 'Loading quotation details…';
+    dialog.showModal();
+
+    const res = await fetch(`/api/admin/quotations/${encodeURIComponent(id)}`);
+    if (!res.ok) {
+      dialogBody.textContent = 'Unable to load quotation details.';
+      return;
+    }
+    const data = (await res.json()) as DetailPayload;
+    const q = data.quotation;
+    dialogTitle.textContent = `Quotation ${q.quotation_number}`;
+    dialogBody.replaceChildren();
+
+    dialogBody.append(
+      infoLine(
+        'Customer',
+        `${q.customer_name} · ${q.customer_phone}${q.customer_email ? ` · ${q.customer_email}` : ''}\n${q.customer_address}, ${q.customer_city}, ${q.customer_state} ${q.customer_pincode}`
+      ),
+      infoLine(
+        'System & Validity',
+        `Type: ${q.system_type} · Valid until: ${q.valid_until} · PDF Version: v${q.pdf_version}`
+      )
+    );
+
+    // Immutable product snapshots table
+    const itemsBox = document.createElement('div');
+    const itemsHeading = document.createElement('strong');
+    itemsHeading.textContent = 'Snapshot Line Items (Immutable)';
+    itemsBox.appendChild(itemsHeading);
+    const tbl = document.createElement('table');
+    tbl.className = 'data-table';
+    tbl.style.minWidth = '100%';
+    tbl.style.marginTop = '0.5rem';
+    const tb = document.createElement('tbody');
+    for (const it of data.items) {
+      const tr = document.createElement('tr');
+      const td1 = document.createElement('td');
+      td1.textContent = `${it.product_name_snapshot} (${it.sku_snapshot})`;
+      const td2 = document.createElement('td');
+      td2.className = 'tabular';
+      td2.textContent = `${it.quantity} ${it.unit_snapshot} × ${formatInr(it.unit_price_snapshot)}`;
+      const td3 = document.createElement('td');
+      td3.className = 'tabular';
+      td3.style.fontWeight = '700';
+      td3.textContent = formatInr(it.line_total);
+      tr.append(td1, td2, td3);
+      tb.appendChild(tr);
+    }
+    tbl.appendChild(tb);
+    itemsBox.appendChild(tbl);
+    dialogBody.appendChild(itemsBox);
+
+    dialogBody.append(
+      infoLine(
+        'Server Totals (INR)',
+        `Subtotal: ${formatInr(q.subtotal)} | Installation: ${formatInr(q.installation_charges)} | Transport: ${formatInr(q.transportation_charges)} | Discount: ${formatInr(q.discount_amount)} | Tax: ${formatInr(q.tax_amount)} | Grand Total: ${formatInr(q.grand_total)}`
+      )
+    );
+    if (q.customer_notes) dialogBody.append(infoLine('Customer Notes', q.customer_notes));
+
+    // Controlled status transition
+    const statusField = document.createElement('div');
+    statusField.className = 'field';
+    const statusLbl = document.createElement('label');
+    statusLbl.htmlFor = 'aq-detail-status';
+    statusLbl.textContent = `Status (current: ${q.status})`;
+    const statusSel = document.createElement('select');
+    statusSel.id = 'aq-detail-status';
+    const curOpt = document.createElement('option');
+    curOpt.value = q.status;
+    curOpt.textContent = `${q.status} (keep)`;
+    curOpt.selected = true;
+    statusSel.appendChild(curOpt);
+    for (const nextS of data.allowedNextStatuses) {
+      const opt = document.createElement('option');
+      opt.value = nextS;
+      opt.textContent = nextS.replace(/_/g, ' ');
+      statusSel.appendChild(opt);
+    }
+    statusField.append(statusLbl, statusSel);
+
+    const notesField = document.createElement('div');
+    notesField.className = 'field';
+    const notesLbl = document.createElement('label');
+    notesLbl.htmlFor = 'aq-detail-notes';
+    notesLbl.textContent = 'Admin Notes';
+    const notesArea = document.createElement('textarea');
+    notesArea.id = 'aq-detail-notes';
+    notesArea.maxLength = 3000;
+    notesArea.value = q.admin_notes || '';
+    notesField.append(notesLbl, notesArea);
+    dialogBody.append(statusField, notesField);
+
+    // Audit history
+    const audBox = document.createElement('div');
+    const audH = document.createElement('strong');
+    audH.textContent = 'Audit Trail';
+    audBox.appendChild(audH);
+    const ul = document.createElement('ul');
+    ul.style.paddingLeft = '1.1rem';
+    ul.style.margin = '0.4rem 0 0';
+    ul.style.fontSize = '0.82rem';
+    ul.style.color = 'var(--text-muted)';
+    for (const log of data.auditLogs.slice(0, 12)) {
+      const li = document.createElement('li');
+      li.textContent = `${new Date(log.created_at).toLocaleString('en-IN')} — ${log.event_type}${log.new_status ? ` (${log.old_status || '—'} → ${log.new_status})` : ''} [${log.actor_type}]`;
+      ul.appendChild(li);
+    }
+    audBox.appendChild(ul);
+    dialogBody.appendChild(audBox);
+
+    // Footer actions
+    const pdfLink = document.createElement('a');
+    pdfLink.className = 'btn btn--navy btn--sm';
+    pdfLink.href = `/api/admin/quotations/${encodeURIComponent(q.id)}/pdf`;
+    pdfLink.textContent = 'Download PDF';
+
+    const pdfArchLink = document.createElement('a');
+    pdfArchLink.className = 'btn btn--outline btn--sm';
+    pdfArchLink.href = `/api/admin/quotations/${encodeURIComponent(q.id)}/pdf?archive=1`;
+    pdfArchLink.textContent = 'Archive & Download PDF';
+
+    const digits = q.customer_phone.replace(/\D/g, '');
+    const waLink = document.createElement('a');
+    waLink.className = 'btn btn--outline btn--sm';
+    waLink.target = '_blank';
+    waLink.rel = 'noopener noreferrer';
+    waLink.href = `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}?text=${encodeURIComponent(
+      `Hello ${q.customer_name}, regarding Meera Enterprises (Solar) quotation ${q.quotation_number} (${formatInr(q.grand_total)}).`
+    )}`;
+    waLink.textContent = 'WhatsApp';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'btn btn--primary btn--sm';
+    saveBtn.textContent = 'Save updates';
+    saveBtn.addEventListener('click', async () => {
+      saveBtn.disabled = true;
+      try {
+        const sr = await fetch(`/api/admin/quotations/${encodeURIComponent(q.id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: statusSel.value, admin_notes: notesArea.value }),
+        });
+        const sd = (await sr.json().catch(() => null)) as { error?: string } | null;
+        if (!sr.ok) {
+          showMsg('error', sd?.error || 'Failed to update quotation.');
+          return;
+        }
+        dialog.close();
+        showMsg('success', `Updated quotation ${q.quotation_number}.`);
+        loadQuotations();
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    dialogFoot.append(pdfLink, pdfArchLink, waLink, saveBtn);
+  }
+
+  async function loadQuotations() {
+    const qs = new URLSearchParams({
+      page: String(page),
+      pageSize: '15',
+      status: statusSelect.value,
+      q: searchInput.value.trim(),
+      from: fromInput.value,
+      to: toInput.value,
+    });
+    const res = await fetch(`/api/admin/quotations?${qs}`);
+    tbody.replaceChildren();
+    if (!res.ok) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.className = 'empty-state';
+      td.textContent = 'Failed to load quotations. Verify 0003_quotations_catalog.sql is applied.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    const data = (await res.json()) as {
+      items: QuotationListItem[];
+      total: number;
+      page: number;
+      totalPages: number;
+    };
+    totalPages = data.totalPages || 1;
+    summaryEl.textContent = `${data.total} quotation${data.total === 1 ? '' : 's'} · Page ${data.page} of ${totalPages}`;
+    prevBtn.disabled = data.page <= 1;
+    nextBtn.disabled = data.page >= totalPages;
+
+    if (data.items.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.className = 'empty-state';
+      td.textContent = 'No quotations match the current filters.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for (const q of data.items) {
+      const tr = document.createElement('tr');
+      const tdNum = document.createElement('td');
+      tdNum.className = 'tabular';
+      const st = document.createElement('strong');
+      st.textContent = q.quotation_number;
+      tdNum.appendChild(st);
+
+      const tdDate = document.createElement('td');
+      tdDate.className = 'tabular';
+      tdDate.textContent = new Date(q.created_at).toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+
+      const tdCust = document.createElement('td');
+      const nm = document.createElement('strong');
+      nm.textContent = q.customer_name;
+      const ph = document.createElement('div');
+      ph.className = 'field-hint tabular';
+      ph.textContent = `${q.customer_phone} · ${q.customer_city}`;
+      tdCust.append(nm, ph);
+
+      const tdSys = document.createElement('td');
+      tdSys.textContent = q.system_type;
+
+      const tdTot = document.createElement('td');
+      tdTot.className = 'tabular';
+      tdTot.style.fontWeight = '700';
+      tdTot.textContent = formatInr(q.grand_total);
+
+      const tdStat = document.createElement('td');
+      const b = document.createElement('span');
+      b.className = badgeClass[q.status] || 'badge';
+      b.textContent = q.status.replace(/_/g, ' ');
+      tdStat.appendChild(b);
+
+      const tdAct = document.createElement('td');
+      const wrap = document.createElement('div');
+      wrap.className = 'row-actions';
+      const viewBtn = document.createElement('button');
+      viewBtn.type = 'button';
+      viewBtn.className = 'btn btn--navy btn--sm';
+      viewBtn.textContent = 'View';
+      viewBtn.addEventListener('click', () => openDetail(q.id));
+      const pdfA = document.createElement('a');
+      pdfA.href = `/api/admin/quotations/${encodeURIComponent(q.id)}/pdf`;
+      pdfA.className = 'btn btn--outline btn--sm';
+      pdfA.textContent = 'PDF';
+      wrap.append(viewBtn, pdfA);
+
+      if (isOwner) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn--outline btn--sm';
+        delBtn.style.color = '#8b2620';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', async () => {
+          if (!window.confirm(`Permanently delete quotation ${q.quotation_number}?`)) return;
+          const dr = await fetch(`/api/admin/quotations/${encodeURIComponent(q.id)}`, {
+            method: 'DELETE',
+          });
+          if (dr.ok) {
+            showMsg('success', `Deleted ${q.quotation_number}.`);
+            loadQuotations();
+          } else {
+            const d = (await dr.json().catch(() => null)) as { error?: string } | null;
+            showMsg('error', d?.error || 'Delete failed.');
+          }
+        });
+        wrap.appendChild(delBtn);
+      }
+
+      tdAct.appendChild(wrap);
+      tr.append(tdNum, tdDate, tdCust, tdSys, tdTot, tdStat, tdAct);
+      tbody.appendChild(tr);
+    }
+  }
+
+  document.getElementById('aq-dialog-close')?.addEventListener('click', () => dialog.close());
+  searchInput.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      page = 1;
+      loadQuotations();
+    }, 280);
+  });
+  statusSelect.addEventListener('change', () => {
+    page = 1;
+    loadQuotations();
+  });
+  fromInput.addEventListener('change', () => {
+    page = 1;
+    loadQuotations();
+  });
+  toInput.addEventListener('change', () => {
+    page = 1;
+    loadQuotations();
+  });
+  prevBtn.addEventListener('click', () => {
+    if (page > 1) {
+      page -= 1;
+      loadQuotations();
+    }
+  });
+  nextBtn.addEventListener('click', () => {
+    if (page < totalPages) {
+      page += 1;
+      loadQuotations();
+    }
+  });
+  document.getElementById('aq-export-btn')?.addEventListener('click', () => {
+    const qs = new URLSearchParams({
+      status: statusSelect.value,
+      q: searchInput.value.trim(),
+    });
+    window.location.href = `/api/admin/quotations/export?${qs}`;
+  });
+
+  loadQuotations();
+</script>
