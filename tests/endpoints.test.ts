@@ -25,6 +25,22 @@ import {
 } from '../src/pages/api/admin/media/index';
 import { POST as updatePwPost } from '../src/pages/api/auth/update-password';
 import { POST as loginPost } from '../src/pages/api/auth/login';
+import { GET as publicProjSlugGet } from '../src/pages/api/projects/[slug]';
+import {
+  GET as adminPrjDetailGet,
+  PATCH as adminPrjDetailPatch,
+  DELETE as adminPrjDetailDelete,
+} from '../src/pages/api/admin/projects/[id]';
+import { POST as adminPrjPublishPost } from '../src/pages/api/admin/projects/[id]/publish';
+import { POST as adminPrjArchivePost } from '../src/pages/api/admin/projects/[id]/archive';
+import {
+  GET as adminPrjMediaGet,
+  POST as adminPrjMediaPost,
+} from '../src/pages/api/admin/projects/[id]/media/index';
+import {
+  PATCH as adminPrjMediaPatch,
+  DELETE as adminPrjMediaDelete,
+} from '../src/pages/api/admin/projects/[id]/media/[mediaId]';
 
 const makeJsonReq = (url: string, method: string, body: unknown, ip = '203.0.113.10') =>
   new Request(url, {
@@ -236,5 +252,54 @@ describe('Admin APIs reject unauthenticated requests (defense-in-depth)', () => 
       }),
     } as never);
     expect([400, 503]).toContain(uncfgLoginRes.status);
+  });
+});
+
+describe('Feature 2 Project Showcase API security checks', () => {
+  const unauthLocals = { admin: null };
+  const editorLocals = {
+    admin: {
+      userId: '00000000-0000-4000-8000-000000000001',
+      email: 'editor@example.com',
+      fullName: 'Editor Admin',
+      role: 'admin' as const,
+    },
+  };
+  const req = new Request('https://meera-solar.vercel.app/api/admin/projects');
+  const params = {
+    id: '00000000-0000-4000-8000-000000000002',
+    mediaId: '00000000-0000-4000-8000-000000000003',
+  };
+
+  it('rejects invalid project slug cleanly with 400', async () => {
+    const res = await publicProjSlugGet({ params: { slug: 'INVALID SLUG!!' } } as never);
+    expect(res.status).toBe(400);
+  });
+
+  it('returns 401 on all Project Showcase admin endpoints when unauthenticated', async () => {
+    const calls = [
+      adminPrjDetailGet({ locals: unauthLocals, request: req, params } as never),
+      adminPrjDetailPatch({ locals: unauthLocals, request: req, params } as never),
+      adminPrjDetailDelete({ locals: unauthLocals, request: req, params } as never),
+      adminPrjPublishPost({ locals: unauthLocals, request: req, params } as never),
+      adminPrjArchivePost({ locals: unauthLocals, request: req, params } as never),
+      adminPrjMediaGet({ locals: unauthLocals, request: req, params } as never),
+      adminPrjMediaPost({ locals: unauthLocals, request: req, params } as never),
+      adminPrjMediaPatch({ locals: unauthLocals, request: req, params } as never),
+      adminPrjMediaDelete({ locals: unauthLocals, request: req, params } as never),
+    ];
+    for (const res of await Promise.all(calls)) {
+      expect(res.status).toBe(401);
+    }
+  });
+
+  it('returns 403 for editor role on owner-only project/media deletions', async () => {
+    const calls = [
+      adminPrjDetailDelete({ locals: editorLocals, request: req, params } as never),
+      adminPrjMediaDelete({ locals: editorLocals, request: req, params } as never),
+    ];
+    for (const res of await Promise.all(calls)) {
+      expect(res.status).toBe(403);
+    }
   });
 });
