@@ -56,6 +56,25 @@ import { GET as adminQuoteExportGet } from '../src/pages/api/admin/quotations/ex
 import { POST as publicQuotePost } from '../src/pages/api/quotations/index';
 import { POST as publicQuoteValidatePost } from '../src/pages/api/quotations/validate';
 import { GET as publicQuotePdfGet } from '../src/pages/api/quotations/pdf';
+import { POST as trackRequestCodePost } from '../src/pages/api/tracking/request-code';
+import { POST as trackVerifyPost } from '../src/pages/api/tracking/verify';
+import { GET as trackSessionGet } from '../src/pages/api/tracking/session';
+import {
+  GET as adminTrackListGet,
+} from '../src/pages/api/admin/tracking/index';
+import { POST as adminTrackConvertPost } from '../src/pages/api/admin/tracking/convert-enquiry';
+import {
+  GET as adminTrackDetailGet,
+  PATCH as adminTrackDetailPatch,
+  DELETE as adminTrackDetailDelete,
+} from '../src/pages/api/admin/tracking/[id]';
+import { POST as adminTrackEstimatePost } from '../src/pages/api/admin/tracking/[id]/estimate';
+import {
+  POST as adminTrackMediaPost,
+  PATCH as adminTrackMediaPatch,
+  DELETE as adminTrackMediaDelete,
+} from '../src/pages/api/admin/tracking/[id]/media';
+import { POST as adminTrackRetryPost } from '../src/pages/api/admin/tracking/notifications/retry';
 
 const makeJsonReq = (url: string, method: string, body: unknown, ip = '203.0.113.10') =>
   new Request(url, {
@@ -77,7 +96,7 @@ describe('SEO endpoint outputs', () => {
     expect(text).toContain('Sitemap: https://meera-solar.vercel.app/sitemap.xml');
   });
 
-  it('sitemap.xml contains strictly the 7 canonical pages (zero doorway URLs)', async () => {
+  it('sitemap.xml contains strictly the 8 canonical pages (zero doorway URLs)', async () => {
     const res = await sitemapGet({} as never);
     expect(res.status).toBe(200);
     const xml = await res.text();
@@ -89,6 +108,7 @@ describe('SEO endpoint outputs', () => {
       'https://meera-solar.vercel.app/products',
       'https://meera-solar.vercel.app/quote',
       'https://meera-solar.vercel.app/projects',
+      'https://meera-solar.vercel.app/track-installation',
       'https://meera-solar.vercel.app/contact',
     ]);
     expect(xml).not.toContain('best-solar-energy-installation-company-in-');
@@ -426,5 +446,115 @@ describe('Feature 1 Product & Quotation API security checks', () => {
       request: new Request('http://localhost/api/quotations/pdf?number=MS-QTN-2027-000001'),
     } as never);
     expect(missingTokenPdf.status).toBe(401);
+  });
+});
+
+describe('Feature 3 Installation Tracking API security checks', () => {
+  const unauthLocals = { admin: null };
+  const editorLocals = {
+    admin: {
+      userId: '00000000-0000-4000-8000-000000000001',
+      email: 'editor@example.com',
+      fullName: 'Editor Admin',
+      role: 'admin' as const,
+    },
+  };
+  const emptyCookies = { get: () => undefined, set: () => undefined, delete: () => undefined };
+  const req = new Request('https://meera-solar.vercel.app/api/admin/tracking');
+  const params = { id: '00000000-0000-4000-8000-000000000002' };
+
+  it('denies tracking session access without cookie even if tracking_id/project_id are spoofed in query', async () => {
+    const res = await trackSessionGet({
+      cookies: emptyCookies,
+      request: new Request(
+        'https://meera-solar.vercel.app/api/tracking/session?tracking_id=MS-ABCD-EFGH-2345&project_id=00000000-0000-4000-8000-000000000002&customer_id=123',
+        { headers: { 'x-forwarded-for': '203.0.113.80' } }
+      ),
+    } as never);
+    expect(res.status).toBe(401);
+  });
+
+  it('validates tracking verification payloads and enforces rate limiting on request-code', async () => {
+    const badTid = await trackRequestCodePost({
+      request: makeJsonReq(
+        'https://meera-solar.vercel.app/api/tracking/request-code',
+        'POST',
+        { tracking_id: 'BAD-ID', contact: '9876543210' },
+        '203.0.113.81'
+      ),
+    } as never);
+    expect(badTid.status).toBe(400);
+
+    const badOtp = await trackVerifyPost({
+      request: makeJsonReq(
+        'https://meera-solar.vercel.app/api/tracking/verify',
+        'POST',
+        { tracking_id: 'MS-ABCD-EFGH-2345', contact: '9876543210', code: '12' },
+        '203.0.113.82'
+      ),
+      cookies: emptyCookies,
+    } as never);
+    expect(badOtp.status).toBe(400);
+
+    const validUnconfigured = await trackVerifyPost({
+      request: makeJsonReq(
+        'https://meera-solar.vercel.app/api/tracking/verify',
+        'POST',
+        { tracking_id: 'MS-ABCD-EFGH-2345', contact: '9876543210', code: '123456' },
+        '203.0.113.83'
+      ),
+      cookies: emptyCookies,
+    } as never);
+    expect(validUnconfigured.status).toBe(503);
+
+    let got429 = false;
+    for (let i = 0; i < 8; i += 1) {
+      const r = await trackRequestCodePost({
+        request: makeJsonReq(
+          'https://meera-solar.vercel.app/api/tracking/request-code',
+          'POST',
+          { tracking_id: 'MS-ABCD-EFGH-2345', contact: '9876543210' },
+          '203.0.113.89'
+        ),
+      } as never);
+      if (r.status === 429) {
+        got429 = true;
+        break;
+      }
+    }
+    expect(got429).toBe(true);
+  });
+
+  it('returns 401 on all admin tracking APIs when unauthenticated', async () => {
+    const calls = [
+      adminTrackListGet({ locals: unauthLocals, request: req, url: new URL(req.url) } as never),
+      adminTrackConvertPost({ locals: unauthLocals, request: req } as never),
+      adminTrackDetailGet({ locals: unauthLocals, request: req, params } as never),
+      adminTrackDetailPatch({ locals: unauthLocals, request: req, params } as never),
+      adminTrackDetailDelete({ locals: unauthLocals, request: req, params } as never),
+      adminTrackEstimatePost({ locals: unauthLocals, request: req, params } as never),
+      adminTrackMediaPost({ locals: unauthLocals, request: req, params } as never),
+      adminTrackMediaPatch({ locals: unauthLocals, request: req, params } as never),
+      adminTrackMediaDelete({ locals: unauthLocals, request: req, url: new URL(req.url), params } as never),
+      adminTrackRetryPost({ locals: unauthLocals, request: req } as never),
+    ];
+    for (const res of await Promise.all(calls)) {
+      expect(res.status).toBe(401);
+    }
+  });
+
+  it('returns 403 for editor role on owner-only tracking/media deletions', async () => {
+    const calls = [
+      adminTrackDetailDelete({ locals: editorLocals, request: req, params } as never),
+      adminTrackMediaDelete({
+        locals: editorLocals,
+        request: req,
+        url: new URL('https://meera-solar.vercel.app/api/admin/tracking/x/media?mediaId=00000000-0000-4000-8000-000000000003'),
+        params,
+      } as never),
+    ];
+    for (const res of await Promise.all(calls)) {
+      expect(res.status).toBe(403);
+    }
   });
 });
