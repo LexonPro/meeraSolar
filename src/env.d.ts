@@ -21,6 +21,10 @@ interface ImportMetaEnv {
   readonly PUBLIC_MAP_QUERY?: string;
   readonly SUPABASE_SERVICE_ROLE_KEY?: string;
   readonly SUPABASE_STORAGE_BUCKET?: string;
+  readonly RESEND_API_KEY?: string;
+  readonly NOTIFICATION_FROM_EMAIL?: string;
+  readonly WHATSAPP_API_URL?: string;
+  readonly WHATSAPP_API_TOKEN?: string;
 }
 
 interface ImportMeta {

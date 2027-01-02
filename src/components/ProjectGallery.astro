@@ -55,7 +55,7 @@ const systemLabels: Record<ProjectItem['system_type'], string> = {
       const cover = project.media[0];
       return (
         <article class="project-card">
-          <div class="project-card__media photo-frame">
+          <a href={`/projects/${encodeURIComponent(project.slug)}`} class="project-card__media photo-frame">
             {cover ? (
               <img
                 src={cover.public_url}
@@ -71,7 +71,7 @@ const systemLabels: Record<ProjectItem['system_type'], string> = {
                 <span>Photo pending upload</span>
               </div>
             )}
-          </div>
+          </a>
           <div class="project-card__body">
             <div class="project-card__meta">
               <span class="badge badge--navy">{systemLabels[project.system_type]}</span>
@@ -79,21 +79,31 @@ const systemLabels: Record<ProjectItem['system_type'], string> = {
                 <span class="badge badge--amber tabular">{project.capacity_kw} kW</span>
               )}
             </div>
-            <h3>{project.title}</h3>
+            <h3>
+              <a href={`/projects/${encodeURIComponent(project.slug)}`} class="project-card__title-link">
+                {project.title}
+              </a>
+            </h3>
             <p class="project-card__location">
               <span set:html={getIconSvg('map-pin', 'icon', 15)} />
               <span>{project.location}</span>
             </p>
             {project.description && <p class="project-card__desc">{project.description}</p>}
-            {project.completion_date && (
-              <p class="project-card__date tabular">
-                Completed: {new Date(project.completion_date).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </p>
-            )}
+            <div class="project-card__foot">
+              {project.completion_date && (
+                <span class="project-card__date tabular">
+                  {new Date(project.completion_date).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </span>
+              )}
+              <a href={`/projects/${encodeURIComponent(project.slug)}`} class="project-card__more">
+                View project
+                <span set:html={getIconSvg('arrow-right', 'icon', 14)} />
+              </a>
+            </div>
           </div>
         </article>
       );
@@ -174,6 +184,7 @@ const systemLabels: Record<ProjectItem['system_type'], string> = {
   }
 
   .project-card__media {
+    display: block;
     aspect-ratio: 3 / 2;
     border-radius: 0;
     border: 0;
@@ -207,6 +218,11 @@ const systemLabels: Record<ProjectItem['system_type'], string> = {
     gap: 0.5rem;
   }
 
+  .project-card__title-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   .project-card__location {
     display: inline-flex;
     align-items: center;
@@ -220,13 +236,38 @@ const systemLabels: Record<ProjectItem['system_type'], string> = {
     font-size: 0.92rem;
     color: var(--text-muted);
     line-height: 1.55;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .project-card__foot {
+    margin-top: auto;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
   }
 
   .project-card__date {
-    margin-top: auto;
     font-size: 0.8rem;
     color: var(--text-subtle);
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--border);
+  }
+
+  .project-card__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--teal);
+    margin-left: auto;
+  }
+
+  .project-card__more:hover {
+    color: var(--navy);
   }
 </style>

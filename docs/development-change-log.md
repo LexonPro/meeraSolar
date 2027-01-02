@@ -1,4 +1,10 @@
-# Development Change Log — Feature 1 (Product-Based Quotation System)
+# Development Change Log
+
+All tracked file changes on both feature branches received individual Git commits and verified pushes using real-time timestamps (zero backdating).
+
+---
+
+## Feature 1 — Product-Based Quotation System (Merged into `main` via PR #1)
 
 - **Branch:** `feat/product-quotation-system` (isolated from production `main` @ `dff50e8`)
 - **Commit Policy:** Strictly **1 file = 1 commit = 1 individual push** with real-time timestamps (zero backdating).
@@ -68,3 +74,78 @@
 | 60 | 2027-01-02T09:17:23+05:30 | `docs/FEATURE_1_RELEASE_GUIDE.md` | docs(release): add Feature 1 migration, storage, owner config, and rollout guide | `72906b4` | Verified (remote matched) |
 
 *(Note: This change log itself is committed as its own single-file commit immediately after generation to avoid recursive watcher loops.)*
+
+---
+
+## Feature 2 — Project Showcase
+
+Branch: `feat/project-showcase` (branched from `main` @ `dff50e885a703b44af4169783e53d544cd0d00c6`; merged `origin/main` @ `9297aef` to resolve conflicts with PR #1)
+
+Every tracked file change received its own individual Git commit and individual verified push using real-time timestamps (no backdating).
+
+| # | Date/Time | Phase | File | Summary | Commit | Validation | Push |
+|---|---|---|---|---|---|---|---|
+| 1 | 2027-01-02T09:28:25+05:30 | Git Automation | `scripts/commit-push-file.mjs` | chore(git): add single-file commit and push helper | `5146272` | pass | verified |
+| 2 | 2027-01-02T09:28:30+05:30 | Git Automation | `scripts/git-auto-commit.mjs` | chore(git): add sequential filesystem auto-commit watcher | `bd402ee` | pass | verified |
+| 3 | 2027-01-02T09:29:27+05:30 | Database & RLS | `supabase/migrations/0005_project_showcase.sql` | feat(db): extend existing projects and media tables for Project Showcase | `68382d9` | pass | verified |
+| 4 | 2027-01-02T09:29:33+05:30 | Validation & Helpers | `src/lib/project-showcase.ts` | feat(projects): add showcase types, Zod validation, filtering, and query helpers | `24c8479` | pass | verified |
+| 5 | 2027-01-02T09:30:23+05:30 | Public API | `src/pages/api/projects/index.ts` | feat(api): add public filterable and paginated projects endpoint | `45c3d8f` | pass | verified |
+| 6 | 2027-01-02T09:30:27+05:30 | Public API | `src/pages/api/projects/filters.ts` | feat(api): add public project filter facets endpoint | `dd0b6d3` | pass | verified |
+| 7 | 2027-01-02T09:30:32+05:30 | Public API | `src/pages/api/projects/[slug].ts` | feat(api): add public project detail endpoint with related projects | `8a68791` | pass | verified |
+| 8 | 2027-01-02T09:30:36+05:30 | Admin API | `src/pages/api/admin/projects/[id].ts` | feat(api): add admin project detail, update, and guarded delete endpoint | `3e0b6f1` | pass | verified |
+| 9 | 2027-01-02T09:30:39+05:30 | Admin API | `src/pages/api/admin/projects/[id]/publish.ts` | feat(api): add admin project publish/unpublish lifecycle endpoint | `db2d1c4` | pass | verified |
+| 10 | 2027-01-02T09:30:43+05:30 | Admin API | `src/pages/api/admin/projects/[id]/archive.ts` | feat(api): add admin project archive endpoint | `1fe2bdb` | pass | verified |
+| 11 | 2027-01-02T09:30:46+05:30 | Media Upload & Storage API | `src/pages/api/admin/projects/[id]/media/index.ts` | feat(api): add admin multi-image upload and replace endpoint with sharp optimization | `889faeb` | pass | verified |
+| 12 | 2027-01-02T09:30:49+05:30 | Media Upload & Storage API | `src/pages/api/admin/projects/[id]/media/[mediaId].ts` | feat(api): add IDOR-safe admin project media update and delete endpoint | `3b0ec6b` | pass | verified |
+| 13 | 2027-01-02T09:33:07+05:30 | SEO & Layout | `src/layouts/MainLayout.astro` | feat(seo): support absolute OG image URLs and custom alt text in MainLayout | `c5854ff` | pass | verified |
+| 14 | 2027-01-02T09:33:11+05:30 | Admin API | `src/pages/api/admin/projects/index.ts` | feat(projects): extend admin projects API with filters, metrics, and publish lifecycle | `dc9c9aa` | pass | verified |
+| 15 | 2027-01-02T09:33:15+05:30 | Public Showcase UI | `src/components/ProjectGallery.astro` | feat(projects): link showcase cards to project detail pages with honest empty state | `a979219` | pass | verified |
+| 16 | 2027-01-02T09:33:18+05:30 | Public Showcase UI | `src/pages/projects.astro` | feat(projects): build filterable, searchable, paginated public project showcase | `c5ce1b6` | pass | verified |
+| 17 | 2027-01-02T09:33:21+05:30 | Public Showcase UI | `src/pages/projects/[slug].astro` | feat(projects): add dynamic project detail page with gallery, lightbox, and before-after slider | `11081b9` | pass | verified |
+| 18 | 2027-01-02T09:33:25+05:30 | SEO & Sitemap | `src/pages/sitemap.xml.ts` | feat(seo): include published completed project detail URLs in dynamic sitemap | `2558a23` | pass | verified |
+| 19 | 2027-01-02T09:33:28+05:30 | Admin Panel | `src/pages/admin/projects.astro` | feat(admin): upgrade project management UI with metrics, lifecycle, and media manager | `eb28d3e` | pass | verified |
+| 20 | 2027-01-02T09:33:32+05:30 | Automated Tests | `tests/project-showcase.test.ts` | test(projects): add unit tests for showcase schemas, pairing, and publish checks | `75bb1c5` | pass | verified |
+| 21 | 2027-01-02T09:33:35+05:30 | Automated Tests | `tests/endpoints.test.ts` | test(projects): cover public slug validation and admin project/media auth guards | `25066a4` | pass | verified |
+| 22 | 2027-01-02T09:33:39+05:30 | Automated Tests | `tests/security.test.ts` | test(security): assert project showcase migration constraints and RLS invariants | `4137b71` | pass | verified |
+
+Note: This file itself (`docs/development-change-log.md`) was committed and pushed individually as commit #23 (`a2ca3a2`).
+
+---
+
+## Feature 3 — Installation Tracking System
+
+Branch: `feat/installation-tracking` (branched from `feat/project-showcase` @ `10cb6ea`, which already contains Feature 1 + Feature 2 cleanly merged)
+
+Every tracked file change received its own individual Git commit and individual verified push using real-time timestamps (no backdating).
+
+| # | Date/Time | File | Summary | Commit | Validation | Push |
+|---|---|---|---|---|---|---|
+| 1 | 2027-01-02T21:33:20+05:30 | `supabase/migrations/0006_installation_tracking.sql` | feat(tracking): add installation tracking schema, milestones, RLS, and private media bucket | `45f941c` | pass | verified |
+| 2 | 2027-01-02T21:33:58+05:30 | `src/lib/installation-tracking.ts` | feat(tracking): add 7-stage domain model, CSPRNG tracking ID, transition rules, and Zod schemas | `49e8d7b` | pass | verified |
+| 3 | 2027-01-02T21:34:28+05:30 | `src/lib/tracking-security.ts` | feat(tracking): add salted HMAC OTP and scoped revocable tracking session helpers | `f769e4b` | pass | verified |
+| 4 | 2027-01-02T21:34:53+05:30 | `src/env.d.ts` | chore(env): declare optional email and WhatsApp notification env types | `1d4c548` | pass | verified |
+| 5 | 2027-01-02T21:36:07+05:30 | `src/lib/tracking-notifications.ts` | feat(tracking): add deduplicated email and WhatsApp notification provider abstraction | `b2e8dec` | pass | verified |
+| 6 | 2027-01-02T21:36:40+05:30 | `src/lib/tracking-media.ts` | feat(tracking): add private installation-media Sharp processor and signed URL helper | `6003488` | pass | verified |
+| 7 | 2027-01-02T21:37:17+05:30 | `src/pages/api/tracking/request-code.ts` | feat(tracking): add enumeration-safe OTP verification request endpoint | `6d7ad28` | pass | verified |
+| 8 | 2027-01-02T21:37:58+05:30 | `src/pages/api/tracking/verify.ts` | feat(tracking): add constant-time OTP verification and revocable session endpoint | `f1752e6` | pass | verified |
+| 9 | 2027-01-02T21:38:34+05:30 | `src/pages/api/tracking/session.ts` | feat(tracking): add cookie-scoped customer tracking session endpoint with signed media URLs | `00d938e` | pass | verified |
+| 10 | 2027-01-02T21:39:03+05:30 | `src/pages/api/tracking/logout.ts` | feat(tracking): add customer tracking session logout and revocation endpoint | `1b868ad` | pass | verified |
+| 11 | 2027-01-02T21:39:34+05:30 | `src/pages/api/admin/tracking/index.ts` | feat(tracking): add admin installation tracking list, filters, and 9-metric dashboard API | `3b17198` | pass | verified |
+| 12 | 2027-01-02T21:40:03+05:30 | `src/pages/api/admin/tracking/convert-enquiry.ts` | feat(tracking): add atomic enquiry-to-installation conversion endpoint with collision retry | `36cf85e` | pass | verified |
+| 13 | 2027-01-02T21:40:39+05:30 | `src/pages/api/admin/tracking/[id].ts` | feat(tracking): add admin tracking detail, stage transition, audit, and owner delete API | `0c30556` | pass | verified |
+| 14 | 2027-01-02T21:41:11+05:30 | `src/pages/api/admin/tracking/[id]/estimate.ts` | feat(tracking): add completion estimate and delay update API with audit and notifications | `2173151` | pass | verified |
+| 15 | 2027-01-02T21:41:55+05:30 | `src/pages/api/admin/tracking/[id]/media.ts` | feat(tracking): add private installation progress media upload, visibility, and owner delete API | `8597df4` | pass | verified |
+| 16 | 2027-01-02T21:42:20+05:30 | `src/pages/api/admin/tracking/notifications/retry.ts` | feat(tracking): add safe admin retry endpoint for failed or queued notifications | `be259fc` | pass | verified |
+| 17 | 2027-01-02T21:43:12+05:30 | `src/pages/track-installation.astro` | feat(tracking): add customer /track-installation page with OTP verification and 7-stage timeline | `eda70b5` | pass | verified |
+| 18 | 2027-01-02T21:43:47+05:30 | `src/components/Footer.astro` | feat(nav): add Track Installation link to site footer | `7bb1404` | pass | verified |
+| 19 | 2027-01-02T21:44:05+05:30 | `src/components/Header.astro` | feat(nav): add Track Installation link to mobile navigation drawer | `11ddaef` | pass | verified |
+| 20 | 2027-01-02T21:45:04+05:30 | `src/pages/admin/tracking.astro` | feat(admin): add installation tracking console, 9 metrics, milestone manager, and private photo UI | `c9603e1` | pass | verified |
+| 21 | 2027-01-02T21:45:29+05:30 | `src/layouts/AdminLayout.astro` | feat(admin): add Installations navigation link to admin sidebar | `e6e6f7a` | pass | verified |
+| 22 | 2027-01-02T21:45:44+05:30 | `src/pages/admin/index.astro` | feat(admin): add Installation Tracking quick action on admin overview | `640bc17` | pass | verified |
+| 23 | 2027-01-02T21:46:00+05:30 | `src/pages/admin/enquiries.astro` | feat(admin): add Convert to installation shortcut in enquiry detail modal | `4fcf778` | pass | verified |
+| 24 | 2027-01-02T21:46:17+05:30 | `src/pages/sitemap.xml.ts` | feat(seo): add /track-installation route to canonical sitemap.xml | `24a7ae6` | pass | verified |
+| 25 | 2027-01-02T21:46:51+05:30 | `tests/installation-tracking.test.ts` | test(tracking): add unit tests for tracking IDs, transitions, OTP hashing, and notifications | `05d26f2` | pass | verified |
+| 26 | 2027-01-02T21:47:22+05:30 | `tests/endpoints.test.ts` | test(tracking): cover sitemap update, spoofed session denial, rate limiting, and admin RBAC | `fb0eeea` | pass | verified |
+| 27 | 2027-01-02T21:47:50+05:30 | `tests/security.test.ts` | test(security): verify Feature 3 RLS, private media bucket, and zero sensitive logging | `bdb45f2` | pass | verified |
+
+Note: This change log update itself (`docs/development-change-log.md`) is committed and pushed individually as commit #28 under the same one-file-one-commit-one-push rule.

@@ -1,0 +1,754 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+import { applyPublicCacheHeaders, getSiteSettings } from '../../lib/content';
+import {
+  extractBeforeAfterPairs,
+  fetchPublishedProjectBySlug,
+  fetchPublishedShowcaseProjects,
+  getPrimaryProjectImage,
+  PROJECT_CATEGORY_LABELS,
+  SYSTEM_TYPE_LABELS,
+} from '../../lib/project-showcase';
+import { buildBreadcrumbJsonLd, buildLocalBusinessJsonLd } from '../../lib/seo';
+import { createSupabasePublicClient } from '../../lib/supabase';
+import { slugSchema } from '../../lib/validation';
+
+applyPublicCacheHeaders(Astro.response.headers);
+const { settings } = await getSiteSettings();
+const slugCheck = slugSchema.safeParse(Astro.params.slug);
+const supabase = createSupabasePublicClient();
+
+const project =
+  slugCheck.success && supabase
+    ? await fetchPublishedProjectBySlug(supabase, slugCheck.data)
+    : null;
+
+if (!project) {
+  Astro.response.status = 404;
+}
+
+const primary = project ? getPrimaryProjectImage(project) : null;
+const beforeAfterPairs = project ? extractBeforeAfterPairs(project.media) : [];
+const techEntries = project
+  ? Object.entries(project.technical_details || {}).filter(
+      ([, v]) => v !== null && v !== undefined && String(v).trim() !== ''
+    )
+  : [];
+
+let relatedProjects: Awaited<ReturnType<typeof fetchPublishedShowcaseProjects>>['items'] = [];
+if (project && supabase) {
+  const relRes = await fetchPublishedShowcaseProjects(supabase, {
+    category: project.project_category,
+    sort: 'featured',
+    page: 1,
+    pageSize: 4,
+  });
+  relatedProjects = relRes.items.filter((r) => r.slug !== project.slug).slice(0, 3);
+}
+
+const jsonLd = project
+  ? [
+      buildLocalBusinessJsonLd(settings.business, settings.social),
+      buildBreadcrumbJsonLd([
+        { name: 'Home', path: '/' },
+        { name: 'Projects', path: '/projects' },
+        { name: project.title, path: `/projects/${project.slug}` },
+      ]),
+    ]
+  : [];
+---
+
+<MainLayout
+  title={project ? `${project.title} | ${settings.business.name}` : `Project Not Found | ${settings.business.name}`}
+  description={
+    project
+      ? project.short_description || project.description.slice(0, 155)
+      : 'The requested solar project could not be found.'
+  }
+  settings={settings}
+  canonicalPath={project ? `/projects/${project.slug}` : '/projects'}
+  ogImagePath={project && primary ? primary.public_url : undefined}
+  ogImageAlt={project && primary ? primary.alt_text || project.title : undefined}
+  jsonLd={jsonLd}
+>
+  {!project ? (
+    <section class="section">
+      <div class="container" style="max-width: 38rem; padding-block: 3rem;">
+        <span class="badge badge--amber">404 Not Found</span>
+        <h1 style="margin-top: 1rem;">Project not found</h1>
+        <p class="lead">
+          This installation may still be in draft review, archived, or the link may be outdated.
+        </p>
+        <div style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 0.75rem;">
+          <a href="/projects" class="btn btn--primary">Back to Projects</a>
+          <a href="/contact#enquiry-form" class="btn btn--outline">Request site survey</a>
+        </div>
+      </div>
+    </section>
+  ) : (
+    <>
+      <section class="page-hero">
+        <div class="container">
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="/">Home</a>
+            <span aria-hidden="true">/</span>
+            <a href="/projects">Projects</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{project.title}</span>
+          </nav>
+          <div class="pd-head-badges">
+            <span class="badge badge--amber">{PROJECT_CATEGORY_LABELS[project.project_category]}</span>
+            <span class="badge badge--navy" style="background:rgba(255,255,255,0.14); color:#fff;">
+              {SYSTEM_TYPE_LABELS[project.system_type] || project.system_type}
+            </span>
+            {project.capacity_kw !== null && (
+              <span class="badge badge--success tabular">{project.capacity_kw} kW</span>
+            )}
+          </div>
+          <h1 style="margin-top: 0.75rem;">{project.title}</h1>
+          <p class="lead">
+            {[project.location, project.city, project.state].filter(Boolean).join(', ')}
+          </p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container pd-grid">
+          <!-- Gallery + Lightbox Trigger -->
+          <div class="pd-gallery">
+            {primary ? (
+              <button
+                type="button"
+                class="pd-main-frame"
+                data-lightbox-open="0"
+                aria-label={`Open full-screen view of ${primary.alt_text || project.title}`}
+              >
+                <img
+                  id="pj-main-img"
+                  src={primary.public_url}
+                  alt={primary.alt_text || project.title}
+                />
+                <span class="pd-zoom-hint">Click to view full screen</span>
+              </button>
+            ) : (
+              <div class="pd-main-frame pd-main-empty">Photograph pending upload</div>
+            )}
+            {primary?.caption && <p id="pj-main-caption" class="photo-caption">{primary.caption}</p>}
+
+            {project.media.length > 1 && (
+              <div class="pd-thumbs" role="group" aria-label="Project gallery thumbnails">
+                {project.media.map((img, idx) => (
+                  <button
+                    type="button"
+                    class:list={['pd-thumb', { 'is-active': idx === 0 }]}
+                    data-pj-idx={idx}
+                    data-pj-src={img.public_url}
+                    data-pj-alt={img.alt_text || project.title}
+                    data-pj-caption={img.caption || ''}
+                    aria-label={`View image ${idx + 1}: ${img.alt_text || project.title}`}
+                  >
+                    <img src={img.public_url} alt="" loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <!-- Project Metadata & Description -->
+          <div class="pd-info">
+            <dl class="pd-facts">
+              <div>
+                <dt>Category</dt>
+                <dd>{PROJECT_CATEGORY_LABELS[project.project_category]}</dd>
+              </div>
+              <div>
+                <dt>Installation Type</dt>
+                <dd>{SYSTEM_TYPE_LABELS[project.system_type] || project.system_type}</dd>
+              </div>
+              {project.capacity_kw !== null && (
+                <div>
+                  <dt>Verified Capacity</dt>
+                  <dd class="tabular">{project.capacity_kw} kW</dd>
+                </div>
+              )}
+              <div>
+                <dt>Location</dt>
+                <dd>{project.location}</dd>
+              </div>
+              {project.completion_date && (
+                <div>
+                  <dt>Completed</dt>
+                  <dd class="tabular">
+                    {new Date(project.completion_date).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            <div class="pd-box">
+              <h2>Project Overview</h2>
+              <p style="white-space: pre-wrap;">{project.description}</p>
+            </div>
+
+            {techEntries.length > 0 && (
+              <div class="pd-box">
+                <h2>Verified Technical Details</h2>
+                <dl class="pd-tech">
+                  {techEntries.map(([k, v]) => (
+                    <div>
+                      <dt>{k.replace(/_/g, ' ')}</dt>
+                      <dd class="tabular">{String(v)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
+            <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
+              <a href="/contact#enquiry-form" class="btn btn--primary">Request similar survey</a>
+              <a href="/projects" class="btn btn--outline">All projects</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Before & After Comparison (ONLY rendered when real verified pairs exist!) -->
+        {beforeAfterPairs.length > 0 && (
+          <div class="container ba-section">
+            <h2>Before &amp; After Comparison</h2>
+            {beforeAfterPairs.map((pair, pairIdx) => (
+              <div class="ba-card" data-ba-card style="--ba-pos: 50%;">
+                <div class="ba-stage">
+                  <img
+                    src={pair.after.public_url}
+                    alt={pair.after.alt_text || 'After solar installation'}
+                    class="ba-img ba-img--after"
+                    loading="lazy"
+                  />
+                  <div class="ba-before-wrap" data-ba-overlay>
+                    <img
+                      src={pair.before.public_url}
+                      alt={pair.before.alt_text || 'Before solar installation'}
+                      class="ba-img ba-img--before"
+                      loading="lazy"
+                    />
+                  </div>
+                  <span class="ba-divider" aria-hidden="true"></span>
+                  <span class="ba-label ba-label--before">Before</span>
+                  <span class="ba-label ba-label--after">After</span>
+                </div>
+                <label class="sr-only" for={`ba-range-${pairIdx}`}>
+                  Slide to compare before and after photographs
+                </label>
+                <input
+                  id={`ba-range-${pairIdx}`}
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="50"
+                  class="ba-slider"
+                  data-ba-range
+                  aria-label="Before and after comparison slider"
+                />
+                {(pair.before.caption || pair.after.caption) && (
+                  <p class="photo-caption">
+                    {pair.before.caption ? `Before: ${pair.before.caption}` : ''}
+                    {pair.before.caption && pair.after.caption ? ' · ' : ''}
+                    {pair.after.caption ? `After: ${pair.after.caption}` : ''}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <!-- Related Projects -->
+        {relatedProjects.length > 0 && (
+          <div class="container" style="margin-top: 3.5rem;">
+            <h2 style="font-size: 1.5rem; margin-bottom: 1.25rem;">Related Projects</h2>
+            <div class="rel-grid">
+              {relatedProjects.map((rp) => {
+                const rc = getPrimaryProjectImage(rp);
+                return (
+                  <a href={`/projects/${encodeURIComponent(rp.slug)}`} class="rel-card">
+                    <div class="rel-card__media">
+                      {rc ? <img src={rc.public_url} alt={rc.alt_text || rp.title} loading="lazy" /> : null}
+                    </div>
+                    <div class="rel-card__body">
+                      <strong>{rp.title}</strong>
+                      <span class="field-hint">
+                        {rp.location}
+                        {rp.capacity_kw !== null ? ` · ${rp.capacity_kw} kW` : ''}
+                      </span>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <!-- Accessible Full-Screen Lightbox -->
+      <dialog id="pj-lightbox" class="pj-lightbox" aria-label="Project photograph gallery">
+        <div class="pj-lb-head">
+          <span id="pj-lb-counter" class="tabular"></span>
+          <button type="button" class="btn btn--outline-light btn--sm" id="pj-lb-close" aria-label="Close lightbox">
+            Close (Esc)
+          </button>
+        </div>
+        <div class="pj-lb-stage">
+          <button type="button" class="pj-lb-nav" id="pj-lb-prev" aria-label="Previous image">‹</button>
+          <img id="pj-lb-img" alt="" />
+          <button type="button" class="pj-lb-nav" id="pj-lb-next" aria-label="Next image">›</button>
+        </div>
+        <p id="pj-lb-caption" class="pj-lb-caption"></p>
+      </dialog>
+
+      <script
+        id="pj-media-data"
+        type="application/json"
+        set:html={JSON.stringify(
+          project.media.map((m) => ({
+            url: m.public_url,
+            alt: m.alt_text || project.title,
+            caption: m.caption || '',
+          }))
+        ).replace(/</g, '\\u003c')}
+      />
+    </>
+  )}
+</MainLayout>
+
+<script>
+  const mediaNode = document.getElementById('pj-media-data');
+  const mediaItems: Array<{ url: string; alt: string; caption: string }> = mediaNode
+    ? JSON.parse(mediaNode.textContent || '[]')
+    : [];
+
+  let activeIdx = 0;
+  const mainImg = document.getElementById('pj-main-img') as HTMLImageElement | null;
+  const mainCap = document.getElementById('pj-main-caption') as HTMLElement | null;
+  const openTrigger = document.querySelector<HTMLButtonElement>('[data-lightbox-open]');
+
+  function selectSlide(idx: number) {
+    if (mediaItems.length === 0) return;
+    activeIdx = (idx + mediaItems.length) % mediaItems.length;
+    const item = mediaItems[activeIdx];
+    if (mainImg) {
+      mainImg.src = item.url;
+      mainImg.alt = item.alt;
+    }
+    if (mainCap) mainCap.textContent = item.caption;
+    if (openTrigger) openTrigger.dataset.lightboxOpen = String(activeIdx);
+    document.querySelectorAll<HTMLButtonElement>('[data-pj-idx]').forEach((b) => {
+      b.classList.toggle('is-active', Number(b.dataset.pjIdx) === activeIdx);
+    });
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-pj-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => selectSlide(Number(btn.dataset.pjIdx || 0)));
+  });
+
+  // Lightbox controls + keyboard + touch swipe
+  const lightbox = document.getElementById('pj-lightbox') as HTMLDialogElement | null;
+  const lbImg = document.getElementById('pj-lb-img') as HTMLImageElement | null;
+  const lbCap = document.getElementById('pj-lb-caption') as HTMLElement | null;
+  const lbCounter = document.getElementById('pj-lb-counter') as HTMLElement | null;
+
+  function renderLightbox() {
+    if (!lbImg || !lbCounter || !lbCap || mediaItems.length === 0) return;
+    const item = mediaItems[activeIdx];
+    lbImg.src = item.url;
+    lbImg.alt = item.alt;
+    lbCap.textContent = item.caption || item.alt;
+    lbCounter.textContent = `${activeIdx + 1} / ${mediaItems.length}`;
+  }
+
+  openTrigger?.addEventListener('click', () => {
+    if (!lightbox || mediaItems.length === 0) return;
+    renderLightbox();
+    lightbox.showModal();
+  });
+
+  document.getElementById('pj-lb-close')?.addEventListener('click', () => lightbox?.close());
+  document.getElementById('pj-lb-prev')?.addEventListener('click', () => {
+    selectSlide(activeIdx - 1);
+    renderLightbox();
+  });
+  document.getElementById('pj-lb-next')?.addEventListener('click', () => {
+    selectSlide(activeIdx + 1);
+    renderLightbox();
+  });
+
+  lightbox?.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') {
+      selectSlide(activeIdx - 1);
+      renderLightbox();
+    } else if (e.key === 'ArrowRight') {
+      selectSlide(activeIdx + 1);
+      renderLightbox();
+    }
+  });
+
+  let touchStartX = 0;
+  lightbox?.addEventListener('touchstart', (e) => {
+    touchStartX = e.changedTouches[0]?.screenX || 0;
+  }, { passive: true });
+  lightbox?.addEventListener('touchend', (e) => {
+    const endX = e.changedTouches[0]?.screenX || 0;
+    const dx = endX - touchStartX;
+    if (Math.abs(dx) > 50) {
+      selectSlide(dx > 0 ? activeIdx - 1 : activeIdx + 1);
+      renderLightbox();
+    }
+  }, { passive: true });
+
+  // Before / after interactive comparison slider
+  document.querySelectorAll<HTMLElement>('[data-ba-card]').forEach((card) => {
+    const range = card.querySelector<HTMLInputElement>('[data-ba-range]');
+    range?.addEventListener('input', () => {
+      card.style.setProperty('--ba-pos', `${range.value}%`);
+    });
+  });
+</script>
+
+<style>
+  .pd-head-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .pd-grid {
+    display: grid;
+    gap: 2.5rem;
+    align-items: start;
+  }
+
+  @media (min-width: 960px) {
+    .pd-grid {
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 3rem;
+    }
+  }
+
+  .pd-main-frame {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--surface-warm);
+    cursor: zoom-in;
+  }
+
+  .pd-main-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .pd-main-empty {
+    display: grid;
+    place-items: center;
+    color: var(--text-subtle);
+    cursor: default;
+  }
+
+  .pd-zoom-hint {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    background: rgba(16, 36, 58, 0.8);
+    color: #fff;
+    padding: 0.25rem 0.6rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  .pd-thumbs {
+    margin-top: 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .pd-thumb {
+    width: 72px;
+    height: 54px;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    border: 2px solid var(--border);
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--surface);
+  }
+
+  .pd-thumb.is-active {
+    border-color: var(--amber);
+  }
+
+  .pd-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .pd-info {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .pd-facts {
+    margin: 0;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .pd-facts dt {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--teal);
+  }
+
+  .pd-facts dd {
+    margin: 0.2rem 0 0;
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  .pd-box {
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .pd-box h2 {
+    font-size: 1.08rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .pd-box p {
+    color: var(--text-muted);
+    line-height: 1.65;
+  }
+
+  .pd-tech {
+    margin: 0;
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .pd-tech div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.4rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+  }
+
+  .pd-tech div:last-child {
+    border-bottom: 0;
+  }
+
+  .pd-tech dt {
+    text-transform: capitalize;
+    color: var(--text-muted);
+  }
+
+  .pd-tech dd {
+    margin: 0;
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  /* Before / After */
+  .ba-section {
+    margin-top: 3rem;
+  }
+
+  .ba-section h2 {
+    font-size: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .ba-card {
+    max-width: 780px;
+    display: grid;
+    gap: 0.6rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .ba-stage {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+  }
+
+  .ba-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .ba-before-wrap {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(0 calc(100% - var(--ba-pos, 50%)) 0 0);
+    pointer-events: none;
+  }
+
+  .ba-divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--ba-pos, 50%);
+    width: 2px;
+    transform: translateX(-1px);
+    background: var(--amber);
+    box-shadow: 0 0 0 1px rgba(16, 36, 58, 0.45);
+    pointer-events: none;
+  }
+
+  .pd-main-frame:focus-visible,
+  .pd-thumb:focus-visible,
+  .pj-lb-nav:focus-visible,
+  .ba-slider:focus-visible {
+    outline: 3px solid var(--amber);
+    outline-offset: 2px;
+  }
+
+  .ba-label {
+    position: absolute;
+    top: 0.75rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: var(--radius-sm);
+    background: rgba(16, 36, 58, 0.85);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .ba-label--before {
+    left: 0.75rem;
+  }
+
+  .ba-label--after {
+    right: 0.75rem;
+  }
+
+  .ba-slider {
+    width: 100%;
+    accent-color: var(--amber);
+  }
+
+  /* Related */
+  .rel-grid {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+
+  .rel-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rel-card__media {
+    aspect-ratio: 3 / 2;
+    background: var(--surface-warm);
+  }
+
+  .rel-card__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .rel-card__body {
+    padding: 1rem;
+    display: grid;
+    gap: 0.25rem;
+    color: var(--navy);
+  }
+
+  /* Lightbox */
+  .pj-lightbox {
+    width: min(1080px, 96vw);
+    max-height: 94vh;
+    padding: 1rem;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--navy-deep);
+    color: #fff;
+  }
+
+  .pj-lightbox::backdrop {
+    background: rgba(7, 17, 28, 0.88);
+  }
+
+  .pj-lb-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
+  .pj-lb-stage {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .pj-lb-stage img {
+    max-height: 70vh;
+    margin-inline: auto;
+    border-radius: var(--radius-md);
+    object-fit: contain;
+  }
+
+  .pj-lb-nav {
+    height: 44px;
+    width: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 1.6rem;
+    cursor: pointer;
+  }
+
+  .pj-lb-caption {
+    margin-top: 0.75rem;
+    text-align: center;
+    font-size: 0.88rem;
+    color: rgba(248, 247, 242, 0.8);
+  }
+</style>

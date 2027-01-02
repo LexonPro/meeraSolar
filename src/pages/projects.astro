@@ -1,18 +1,28 @@
 ---
 import MainLayout from '../layouts/MainLayout.astro';
 import ProjectGallery from '../components/ProjectGallery.astro';
+import { applyPublicCacheHeaders, getSiteSettings } from '../lib/content';
 import {
-  applyPublicCacheHeaders,
-  getPublishedProjects,
-  getSiteSettings,
-} from '../lib/content';
+  CAPACITY_RANGES,
+  fetchPublicProjectFilterFacets,
+  fetchPublishedShowcaseProjects,
+} from '../lib/project-showcase';
 import { buildBreadcrumbJsonLd, buildLocalBusinessJsonLd } from '../lib/seo';
+import { createSupabasePublicClient } from '../lib/supabase';
 
 applyPublicCacheHeaders(Astro.response.headers);
-const [{ settings }, projects] = await Promise.all([
-  getSiteSettings(),
-  getPublishedProjects(),
-]);
+const { settings } = await getSiteSettings();
+const supabase = createSupabasePublicClient();
+
+const [initialRes, facets] = supabase
+  ? await Promise.all([
+      fetchPublishedShowcaseProjects(supabase, { page: 1, pageSize: 12, sort: 'latest' }),
+      fetchPublicProjectFilterFacets(supabase),
+    ])
+  : [
+      { items: [], total: 0, page: 1, pageSize: 12, totalPages: 1 },
+      { cities: [], states: [], categories: [] },
+    ];
 
 const jsonLd = [
   buildLocalBusinessJsonLd(settings.business, settings.social),
@@ -37,34 +47,468 @@ const jsonLd = [
         <span aria-hidden="true">/</span>
         <span aria-current="page">Projects</span>
       </nav>
-      <h1>Project Gallery</h1>
+      <h1>Project Showcase</h1>
       <p class="lead">
-        A dedicated record of real, verified installations with location, system type, verified
-        capacity, and completion date—added only after documentation is confirmed.
+        Explore verified, completed residential, commercial, and industrial solar installations by
+        Meera Enterprises (Solar) — published only after site documentation is confirmed.
       </p>
     </div>
   </section>
 
   <section class="section">
     <div class="container">
-      <ProjectGallery projects={projects} />
+      <!-- Category filter pills -->
+      <div class="ps-cats" role="group" aria-label="Project categories">
+        <button type="button" class="ps-pill is-active" data-ps-cat="all" aria-pressed="true">All Projects</button>
+        <button type="button" class="ps-pill" data-ps-cat="residential" aria-pressed="false">Residential</button>
+        <button type="button" class="ps-pill" data-ps-cat="commercial" aria-pressed="false">Commercial</button>
+        <button type="button" class="ps-pill" data-ps-cat="industrial" aria-pressed="false">Industrial</button>
+      </div>
+
+      <!-- Search, capacity, location & sort toolbar -->
+      <div class="ps-toolbar">
+        <input
+          type="search"
+          id="ps-search"
+          placeholder="Search title, location, or description…"
+          aria-label="Search projects"
+        />
+        <select id="ps-capacity" aria-label="Filter by system capacity">
+          {CAPACITY_RANGES.map((r) => (
+            <option value={r.key}>{r.label}</option>
+          ))}
+        </select>
+        <select id="ps-city" aria-label="Filter by city">
+          <option value="all">All cities</option>
+          {facets.cities.map((c) => (
+            <option value={c}>{c}</option>
+          ))}
+        </select>
+        <select id="ps-state" aria-label="Filter by state">
+          <option value="all">All states</option>
+          {facets.states.map((s) => (
+            <option value={s}>{s}</option>
+          ))}
+        </select>
+        <select id="ps-sort" aria-label="Sort projects">
+          <option value="latest">Latest completed</option>
+          <option value="oldest">Oldest completed</option>
+          <option value="capacity_desc">Capacity: High to Low</option>
+          <option value="capacity_asc">Capacity: Low to High</option>
+          <option value="featured">Featured first</option>
+        </select>
+      </div>
+
+      <!-- Initial SSR grid (SEO crawlable + honest empty state) -->
+      <div id="ps-ssr-wrap">
+        <ProjectGallery projects={initialRes.items} />
+      </div>
+
+      <!-- Dynamic filtered results grid -->
+      <div id="ps-dyn-grid" class="ps-grid" hidden></div>
+      <div id="ps-empty" class="ps-empty" hidden>
+        No published installations match your selected filters.
+      </div>
+
+      <div id="ps-pagination" class="ps-pagination" hidden={initialRes.totalPages <= 1}>
+        <span id="ps-summary" class="field-hint">
+          {initialRes.total} project{initialRes.total === 1 ? '' : 's'} · Page {initialRes.page} of {initialRes.totalPages}
+        </span>
+        <div style="display:flex; gap:0.5rem;">
+          <button type="button" class="btn btn--outline btn--sm" id="ps-prev" disabled>Previous</button>
+          <button type="button" class="btn btn--outline btn--sm" id="ps-next" disabled={initialRes.page >= initialRes.totalPages}>Next</button>
+        </div>
+      </div>
 
       <div class="project-standards">
         <h2>What every published project entry includes</h2>
         <ul>
-          <li>Original site photograph(s) with descriptive alt text</li>
-          <li>Project title and locality within Jaunpur district</li>
-          <li>System type (On-Grid, Hybrid, Off-Grid, Commercial, or Maintenance)</li>
-          <li>Verified system capacity (kW) only when confirmed</li>
-          <li>Verified completion date only when confirmed</li>
-          <li>Short technical description of the installation</li>
+          <li>Original site photograph(s) with descriptive alt text (plus optional verified before/after pairs)</li>
+          <li>Project category (Residential, Commercial, or Industrial) and locality</li>
+          <li>System architecture (On-Grid, Hybrid, Off-Grid, Commercial, or Maintenance)</li>
+          <li>Verified system capacity (kW) and completion date only when confirmed</li>
+          <li>Factual technical description without fabricated claims or private customer data</li>
         </ul>
       </div>
     </div>
   </section>
 </MainLayout>
 
+<script>
+  interface ProjectCardData {
+    slug: string;
+    title: string;
+    short_description: string;
+    description: string;
+    project_category: string;
+    system_type: string;
+    capacity_kw: number | null;
+    location: string;
+    completion_date: string | null;
+    media: Array<{ public_url: string; alt_text: string; is_primary: boolean }>;
+  }
+
+  const ssrWrap = document.getElementById('ps-ssr-wrap') as HTMLElement;
+  const dynGrid = document.getElementById('ps-dyn-grid') as HTMLElement;
+  const emptyEl = document.getElementById('ps-empty') as HTMLElement;
+  const paginationEl = document.getElementById('ps-pagination') as HTMLElement;
+  const summaryEl = document.getElementById('ps-summary') as HTMLElement;
+  const prevBtn = document.getElementById('ps-prev') as HTMLButtonElement;
+  const nextBtn = document.getElementById('ps-next') as HTMLButtonElement;
+
+  const searchInput = document.getElementById('ps-search') as HTMLInputElement;
+  const capSelect = document.getElementById('ps-capacity') as HTMLSelectElement;
+  const citySelect = document.getElementById('ps-city') as HTMLSelectElement;
+  const stateSelect = document.getElementById('ps-state') as HTMLSelectElement;
+  const sortSelect = document.getElementById('ps-sort') as HTMLSelectElement;
+
+  let activeCat = 'all';
+  let page = 1;
+  let totalPages = 1;
+  let searchTimer: number | undefined;
+
+  async function fetchAndRender() {
+    const qs = new URLSearchParams({
+      category: activeCat,
+      capacity: capSelect.value,
+      city: citySelect.value,
+      state: stateSelect.value,
+      q: searchInput.value.trim(),
+      sort: sortSelect.value,
+      page: String(page),
+      pageSize: '12',
+    });
+
+    try {
+      const res = await fetch(`/api/projects?${qs}`);
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as {
+        items: ProjectCardData[];
+        total: number;
+        page: number;
+        totalPages: number;
+      };
+
+      ssrWrap.hidden = true;
+      dynGrid.replaceChildren();
+      totalPages = data.totalPages || 1;
+      paginationEl.hidden = totalPages <= 1;
+      summaryEl.textContent = `${data.total} project${data.total === 1 ? '' : 's'} · Page ${data.page} of ${totalPages}`;
+      prevBtn.disabled = data.page <= 1;
+      nextBtn.disabled = data.page >= totalPages;
+
+      if (data.items.length === 0) {
+        dynGrid.hidden = true;
+        emptyEl.hidden = false;
+        return;
+      }
+
+      emptyEl.hidden = true;
+      dynGrid.hidden = false;
+
+      for (const p of data.items) {
+        const card = document.createElement('article');
+        card.className = 'ps-card';
+
+        const mediaLink = document.createElement('a');
+        mediaLink.href = `/projects/${encodeURIComponent(p.slug)}`;
+        mediaLink.className = 'ps-card__media';
+        const cover = p.media.find((m) => m.is_primary) || p.media[0];
+        if (cover && cover.public_url) {
+          const img = document.createElement('img');
+          img.src = cover.public_url;
+          img.alt = cover.alt_text || p.title;
+          img.loading = 'lazy';
+          mediaLink.appendChild(img);
+        } else {
+          const ph = document.createElement('div');
+          ph.className = 'ps-card__ph';
+          ph.textContent = 'Photo pending upload';
+          mediaLink.appendChild(ph);
+        }
+
+        const body = document.createElement('div');
+        body.className = 'ps-card__body';
+
+        const meta = document.createElement('div');
+        meta.className = 'ps-card__meta';
+        const catBadge = document.createElement('span');
+        catBadge.className = 'badge badge--navy';
+        catBadge.textContent = p.project_category
+          ? p.project_category.charAt(0).toUpperCase() + p.project_category.slice(1)
+          : '';
+        meta.appendChild(catBadge);
+        if (p.capacity_kw !== null) {
+          const capBadge = document.createElement('span');
+          capBadge.className = 'badge badge--amber tabular';
+          capBadge.textContent = `${p.capacity_kw} kW`;
+          meta.appendChild(capBadge);
+        }
+
+        const h2 = document.createElement('h2');
+        h2.className = 'ps-card__title';
+        const a = document.createElement('a');
+        a.href = `/projects/${encodeURIComponent(p.slug)}`;
+        a.textContent = p.title;
+        h2.appendChild(a);
+
+        const loc = document.createElement('p');
+        loc.className = 'ps-card__loc';
+        loc.textContent = p.location;
+
+        const desc = document.createElement('p');
+        desc.className = 'ps-card__desc';
+        desc.textContent = p.short_description || p.description;
+
+        const foot = document.createElement('div');
+        foot.className = 'ps-card__foot';
+        if (p.completion_date) {
+          const dt = document.createElement('span');
+          dt.className = 'field-hint tabular';
+          dt.textContent = new Date(p.completion_date).toLocaleDateString('en-IN', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          });
+          foot.appendChild(dt);
+        }
+        const more = document.createElement('a');
+        more.href = `/projects/${encodeURIComponent(p.slug)}`;
+        more.className = 'text-link';
+        more.style.marginLeft = 'auto';
+        more.style.fontSize = '0.84rem';
+        more.textContent = 'View project →';
+        foot.appendChild(more);
+
+        body.append(meta, h2, loc, desc, foot);
+        card.append(mediaLink, body);
+        dynGrid.appendChild(card);
+      }
+    } catch {
+      ssrWrap.hidden = false;
+    }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-ps-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeCat = btn.dataset.psCat || 'all';
+      page = 1;
+      document.querySelectorAll<HTMLButtonElement>('[data-ps-cat]').forEach((b) => {
+        const active = b.dataset.psCat === activeCat;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      fetchAndRender();
+    });
+  });
+
+  searchInput.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      page = 1;
+      fetchAndRender();
+    }, 280);
+  });
+  capSelect.addEventListener('change', () => {
+    page = 1;
+    fetchAndRender();
+  });
+  citySelect.addEventListener('change', () => {
+    page = 1;
+    fetchAndRender();
+  });
+  stateSelect.addEventListener('change', () => {
+    page = 1;
+    fetchAndRender();
+  });
+  sortSelect.addEventListener('change', () => {
+    page = 1;
+    fetchAndRender();
+  });
+  prevBtn.addEventListener('click', () => {
+    if (page > 1) {
+      page -= 1;
+      fetchAndRender();
+    }
+  });
+  nextBtn.addEventListener('click', () => {
+    if (page < totalPages) {
+      page += 1;
+      fetchAndRender();
+    }
+  });
+</script>
+
 <style>
+  .ps-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .ps-pill {
+    min-height: 40px;
+    padding: 0.45rem 1rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--navy);
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .ps-pill.is-active {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: var(--off-white);
+  }
+
+  .ps-toolbar {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 1.75rem;
+    grid-template-columns: 1fr;
+  }
+
+  @media (min-width: 640px) {
+    .ps-toolbar {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .ps-toolbar {
+      grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+    }
+  }
+
+  .ps-toolbar input,
+  .ps-toolbar select {
+    min-height: 44px;
+    padding: 0.5rem 0.8rem;
+    border-radius: var(--radius-md);
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    font-size: 0.9rem;
+  }
+
+  .ps-grid {
+    display: grid;
+    gap: 1.5rem;
+    grid-template-columns: 1fr;
+  }
+
+  @media (min-width: 768px) {
+    .ps-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 1100px) {
+    .ps-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  :global(.ps-card) {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  :global(.ps-card__media) {
+    display: block;
+    aspect-ratio: 3 / 2;
+    background: var(--surface-warm);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  :global(.ps-card__media img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  :global(.ps-card__ph) {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    color: var(--text-subtle);
+    font-size: 0.85rem;
+  }
+
+  :global(.ps-card__body) {
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    flex: 1;
+  }
+
+  :global(.ps-card__meta) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  :global(.ps-card__title) {
+    font-size: 1.15rem;
+  }
+
+  :global(.ps-card__title a:hover) {
+    text-decoration: underline;
+  }
+
+  :global(.ps-card__loc) {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--teal);
+  }
+
+  :global(.ps-card__desc) {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    line-height: 1.55;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  :global(.ps-card__foot) {
+    margin-top: auto;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .ps-empty {
+    padding: 2.5rem 1.25rem;
+    text-align: center;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--text-muted);
+  }
+
+  .ps-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+
   .project-standards {
     margin-top: 3rem;
     padding: 1.75rem;
