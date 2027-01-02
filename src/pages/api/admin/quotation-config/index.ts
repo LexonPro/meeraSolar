@@ -65,6 +65,12 @@ export const POST: APIRoute = async ({ cookies, request, locals }) => {
 
   const nextVersion = Number(latestRow?.version ?? 0) + 1;
 
+  const { data: prevActiveRow } = await supabase
+    .from('quotation_pricing_configs')
+    .select('id')
+    .eq('is_active', true)
+    .maybeSingle();
+
   // Deactivate current active version before inserting the new active version
   const { error: deactErr } = await supabase
     .from('quotation_pricing_configs')
@@ -102,6 +108,13 @@ export const POST: APIRoute = async ({ cookies, request, locals }) => {
     .single();
 
   if (insErr || !inserted) {
+    // Restore previously active version so system never stays without an active config
+    if (prevActiveRow?.id) {
+      await supabase
+        .from('quotation_pricing_configs')
+        .update({ is_active: true })
+        .eq('id', prevActiveRow.id);
+    }
     return jsonResponse({ error: 'Failed to save quotation configuration.' }, 500);
   }
 
