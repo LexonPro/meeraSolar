@@ -1,0 +1,1047 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+const isOwner = Astro.locals.admin?.role === 'owner';
+---
+
+<AdminLayout title="Installation Tracking">
+  <div id="trk-admin-feedback" class="alert feedback-banner" hidden role="status"></div>
+
+  <div class="alert alert--info" style="margin-bottom: 1.25rem;">
+    <strong>Privacy &amp; Media Policy:</strong> Customer progress photographs are stored in the private
+    <code>installation-media</code> bucket and hidden from customers unless explicitly marked
+    <em>Customer Visible</em>. Internal admin notes are never sent to customer endpoints.
+  </div>
+
+  <!-- Live 9-Card Dashboard Metrics -->
+  <div class="stat-grid" style="margin-bottom: 1.25rem;" aria-label="Installation metrics" id="trk-metrics">
+    <div class="stat-card"><div class="stat-card__label">Total Projects</div><div class="stat-card__value tabular" data-tm="total">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Enquiry Received</div><div class="stat-card__value tabular" data-tm="enquiry_received">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Site Inspection Pending</div><div class="stat-card__value tabular" data-tm="site_inspection_pending">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Quotation Pending</div><div class="stat-card__value tabular" data-tm="quotation_approval_pending">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Material Procurement</div><div class="stat-card__value tabular" data-tm="material_procurement">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Installation Active</div><div class="stat-card__value tabular" data-tm="installation_in_progress">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Testing &amp; Comm.</div><div class="stat-card__value tabular" data-tm="testing_and_commissioning">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Completed</div><div class="stat-card__value tabular" data-tm="completed">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Delayed / On Hold</div><div class="stat-card__value tabular" data-tm="delayed">—</div></div>
+  </div>
+
+  <div class="panel" data-is-owner={isOwner ? 'true' : 'false'}>
+    <div class="panel__header">
+      <h2>Tracked Installations</h2>
+      <div class="toolbar">
+        <input type="search" id="trka-search" placeholder="Tracking ID, name, phone…" aria-label="Search installations" />
+        <select id="trka-stage-filter" aria-label="Filter by stage">
+          <option value="all">All stages</option>
+          <option value="enquiry_received">1. Enquiry received</option>
+          <option value="site_inspection">2. Site inspection</option>
+          <option value="quotation_approval">3. Quotation approval</option>
+          <option value="material_procurement">4. Material procurement</option>
+          <option value="installation">5. Installation</option>
+          <option value="testing_and_commissioning">6. Testing &amp; commissioning</option>
+          <option value="project_completed">7. Project completed</option>
+        </select>
+        <select id="trka-status-filter" aria-label="Filter by status">
+          <option value="all">All statuses</option>
+          <option value="pending">Pending</option>
+          <option value="in_progress">In progress</option>
+          <option value="on_hold">On hold</option>
+          <option value="completed">Completed</option>
+        </select>
+        <label class="trka-check">
+          <input type="checkbox" id="trka-delayed-only" /> Delayed only
+        </label>
+        <button type="button" class="btn btn--primary btn--sm" id="trka-convert-btn">Convert enquiry</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Tracking ID</th>
+            <th>Customer</th>
+            <th>Project</th>
+            <th>Current Stage</th>
+            <th>Estimate</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="trka-tbody">
+          <tr><td colspan="7" class="empty-state">Loading tracked installations…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pagination">
+      <span id="trka-summary">0 installations</span>
+      <div style="display:flex; gap:0.5rem;">
+        <button type="button" class="btn btn--outline btn--sm" id="trka-prev" disabled>Previous</button>
+        <button type="button" class="btn btn--outline btn--sm" id="trka-next" disabled>Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Convert Enquiry Dialog -->
+  <dialog id="trka-conv-dialog" class="admin-dialog" style="width:min(680px,95vw);" aria-labelledby="trka-conv-title">
+    <form id="trka-conv-form" method="dialog">
+      <div class="dialog__head">
+        <h3 id="trka-conv-title">Convert Enquiry to Tracked Installation</h3>
+        <button type="button" class="btn btn--outline btn--sm" id="trka-conv-close">Close</button>
+      </div>
+      <div class="dialog__body">
+        <div class="field">
+          <label for="conv-enq">Select Enquiry *</label>
+          <select id="conv-enq" name="enquiry_id" required>
+            <option value="">Loading enquiries…</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="conv-title">Project Title *</label>
+          <input id="conv-title" name="project_title" type="text" required minlength="3" maxlength="140" placeholder="e.g. Rooftop Solar Installation — Shahganj" />
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="conv-loc">Installation Locality *</label>
+            <input id="conv-loc" name="location" type="text" required minlength="2" maxlength="140" />
+          </div>
+          <div class="field">
+            <label for="conv-cat">Category</label>
+            <select id="conv-cat" name="project_category">
+              <option value="residential">Residential</option>
+              <option value="commercial">Commercial</option>
+              <option value="industrial">Industrial</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="conv-type">System Type</label>
+            <select id="conv-type" name="system_type">
+              <option value="on-grid">On-Grid</option>
+              <option value="hybrid">Hybrid</option>
+              <option value="off-grid">Off-Grid</option>
+              <option value="commercial">Commercial</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="conv-kw">Capacity (kW, optional)</label>
+            <input id="conv-kw" name="capacity_kw" type="number" step="0.01" min="0.1" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="conv-eta">Expected Completion Date (optional)</label>
+          <input id="conv-eta" name="expected_completion_date" type="date" />
+        </div>
+      </div>
+      <div class="dialog__foot">
+        <button type="submit" class="btn btn--primary btn--sm" id="conv-submit-btn">Create tracked installation</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Installation Detail & Management Dialog -->
+  <dialog id="trka-detail-dialog" class="admin-dialog" style="width:min(940px,96vw);" aria-labelledby="trka-detail-title">
+    <div class="dialog__head">
+      <div>
+        <h3 id="trka-detail-title">Installation Details</h3>
+        <span class="field-hint tabular" id="trka-detail-sub">—</span>
+      </div>
+      <button type="button" class="btn btn--outline btn--sm" id="trka-detail-close">Close</button>
+    </div>
+    <div class="dialog__body trka-detail-body">
+      <div id="trka-detail-meta" class="trka-meta-grid"></div>
+
+      <!-- Stage Timeline Snapshot -->
+      <section class="trka-sub">
+        <h4>7-Stage Timeline</h4>
+        <ol id="trka-milestones-list" class="trka-ms-list"></ol>
+      </section>
+
+      <!-- Update Progress Form -->
+      <section class="trka-sub">
+        <h4>Update Installation Stage / Notes</h4>
+        <form id="trka-stage-form" class="stack-md">
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="st-stage">Stage</label>
+              <select id="st-stage" name="stage" required>
+                <option value="enquiry_received">1. Enquiry received</option>
+                <option value="site_inspection">2. Site inspection</option>
+                <option value="quotation_approval">3. Quotation approval</option>
+                <option value="material_procurement">4. Material procurement</option>
+                <option value="installation">5. Installation</option>
+                <option value="testing_and_commissioning">6. Testing and commissioning</option>
+                <option value="project_completed">7. Project completed</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="st-status">Stage Status</label>
+              <select id="st-status" name="completion_status" required>
+                <option value="pending">Pending</option>
+                <option value="in_progress">In progress</option>
+                <option value="completed">Completed</option>
+                <option value="on_hold">On hold</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="st-cust-desc">Customer-Visible Stage Update</label>
+            <textarea id="st-cust-desc" name="customer_description" maxlength="1000" style="min-height:68px;"></textarea>
+          </div>
+          <div class="field">
+            <label for="st-cust-summary">Customer-Visible Overall Summary (optional)</label>
+            <input id="st-cust-summary" name="customer_summary" type="text" maxlength="1500" />
+          </div>
+          <div class="field">
+            <label for="st-internal">Internal Admin Notes (NEVER shown to customer)</label>
+            <textarea id="st-internal" name="internal_notes" maxlength="2000" style="min-height:64px;"></textarea>
+          </div>
+          <div class="field">
+            <label for="st-reason">Reason (required when correcting an earlier stage)</label>
+            <input id="st-reason" name="reason" type="text" maxlength="500" />
+          </div>
+          <div class="check-row">
+            <label><input type="checkbox" name="allow_correction" /> Allow backward correction</label>
+            <label><input type="checkbox" name="notify_customer" checked /> Notify customer</label>
+          </div>
+          <button type="submit" class="btn btn--primary btn--sm" id="st-save-btn">Save stage update</button>
+        </form>
+      </section>
+
+      <!-- Completion Estimate Form -->
+      <section class="trka-sub">
+        <h4>Expected Completion Estimate</h4>
+        <form id="trka-est-form" class="stack-md">
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="est-date">Expected Completion Date</label>
+              <input id="est-date" name="expected_completion_date" type="date" />
+            </div>
+            <div class="field">
+              <label for="est-reason">Reason / Schedule Note</label>
+              <input id="est-reason" name="reason" type="text" maxlength="500" />
+            </div>
+          </div>
+          <div class="check-row">
+            <label><input type="checkbox" name="mark_delayed" /> Mark project Delayed / On Hold</label>
+            <label><input type="checkbox" name="notify_customer" checked /> Notify customer</label>
+          </div>
+          <button type="submit" class="btn btn--navy btn--sm" id="est-save-btn">Update estimate</button>
+        </form>
+      </section>
+
+      <!-- Private Progress Photographs -->
+      <section class="trka-sub">
+        <h4>Private Progress Photographs (<code>installation-media</code>)</h4>
+        <div id="trka-photos-list" class="media-grid" style="margin-bottom:1rem;"></div>
+        <form id="trka-photo-form" class="stack-md">
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="ph-file">Photograph *</label>
+              <input id="ph-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" required />
+            </div>
+            <div class="field">
+              <label for="ph-ms">Milestone</label>
+              <select id="ph-ms" name="milestone_id"></select>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="ph-alt">Alt Text *</label>
+              <input id="ph-alt" name="alt_text" type="text" required minlength="2" maxlength="240" />
+            </div>
+            <div class="field">
+              <label for="ph-cap">Caption</label>
+              <input id="ph-cap" name="caption" type="text" maxlength="300" />
+            </div>
+          </div>
+          <div class="check-row">
+            <label><input type="checkbox" name="is_customer_visible" /> Visible to verified customer</label>
+          </div>
+          <button type="submit" class="btn btn--primary btn--sm" id="ph-upload-btn">Upload private photo</button>
+        </form>
+      </section>
+
+      <!-- Notification History -->
+      <section class="trka-sub">
+        <h4>Notification History</h4>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Type</th>
+                <th>Channel</th>
+                <th>Recipient</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="trka-notif-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Audit Log -->
+      <section class="trka-sub">
+        <h4>Activity / Audit Trail</h4>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Action</th>
+                <th>Stage</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody id="trka-audit-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </dialog>
+</AdminLayout>
+
+<script>
+  interface TrackingRow {
+    id: string;
+    tracking_id: string;
+    customer_name: string;
+    customer_phone: string;
+    customer_email: string | null;
+    current_stage: string;
+    overall_status: string;
+    expected_completion_date: string | null;
+    is_delayed: boolean;
+    updated_at: string;
+    projects: {
+      title: string;
+      location: string;
+      system_type: string;
+      capacity_kw: number | null;
+    } | null;
+  }
+
+  interface MilestoneRow {
+    id: string;
+    stage: string;
+    stage_order: number;
+    title: string;
+    customer_description: string;
+    internal_notes: string;
+    completion_status: string;
+    completed_at: string | null;
+  }
+
+  interface PhotoRow {
+    id: string;
+    milestone_id: string | null;
+    alt_text: string;
+    caption: string;
+    is_customer_visible: boolean;
+    signed_url: string | null;
+    created_at: string;
+  }
+
+  interface NotifRow {
+    id: string;
+    notification_type: string;
+    channel: string;
+    recipient: string;
+    delivery_status: string;
+    provider: string;
+    attempt_count: number;
+    last_error: string;
+    created_at: string;
+  }
+
+  interface AuditRow {
+    action: string;
+    stage: string | null;
+    reason: string;
+    created_at: string;
+  }
+
+  const STAGE_LABELS: Record<string, string> = {
+    enquiry_received: 'Enquiry received',
+    site_inspection: 'Site inspection',
+    quotation_approval: 'Quotation approval',
+    material_procurement: 'Material procurement',
+    installation: 'Installation',
+    testing_and_commissioning: 'Testing & commissioning',
+    project_completed: 'Project completed',
+  };
+
+  const isOwner = document.querySelector<HTMLElement>('[data-is-owner]')?.dataset.isOwner === 'true';
+  const feedback = document.getElementById('trk-admin-feedback') as HTMLElement;
+  const tbody = document.getElementById('trka-tbody') as HTMLTableSectionElement;
+  const summaryEl = document.getElementById('trka-summary') as HTMLElement;
+  const prevBtn = document.getElementById('trka-prev') as HTMLButtonElement;
+  const nextBtn = document.getElementById('trka-next') as HTMLButtonElement;
+
+  const searchInput = document.getElementById('trka-search') as HTMLInputElement;
+  const stageFilter = document.getElementById('trka-stage-filter') as HTMLSelectElement;
+  const statusFilter = document.getElementById('trka-status-filter') as HTMLSelectElement;
+  const delayedOnly = document.getElementById('trka-delayed-only') as HTMLInputElement;
+
+  const convDialog = document.getElementById('trka-conv-dialog') as HTMLDialogElement;
+  const convForm = document.getElementById('trka-conv-form') as HTMLFormElement;
+  const convEnqSel = document.getElementById('conv-enq') as HTMLSelectElement;
+
+  const detailDialog = document.getElementById('trka-detail-dialog') as HTMLDialogElement;
+  const detailTitle = document.getElementById('trka-detail-title') as HTMLElement;
+  const detailSub = document.getElementById('trka-detail-sub') as HTMLElement;
+  const detailMeta = document.getElementById('trka-detail-meta') as HTMLElement;
+  const msList = document.getElementById('trka-milestones-list') as HTMLOListElement;
+  const stageForm = document.getElementById('trka-stage-form') as HTMLFormElement;
+  const estForm = document.getElementById('trka-est-form') as HTMLFormElement;
+  const photoForm = document.getElementById('trka-photo-form') as HTMLFormElement;
+  const phMsSel = document.getElementById('ph-ms') as HTMLSelectElement;
+  const photosList = document.getElementById('trka-photos-list') as HTMLElement;
+  const notifTbody = document.getElementById('trka-notif-tbody') as HTMLTableSectionElement;
+  const auditTbody = document.getElementById('trka-audit-tbody') as HTMLTableSectionElement;
+
+  let page = 1;
+  let totalPages = 1;
+  let searchTimer: number | undefined;
+  let activeTrackingId = '';
+
+  function showMsg(type: 'success' | 'error' | 'info', text: string) {
+    feedback.hidden = false;
+    feedback.className = `alert alert--${type} feedback-banner`;
+    feedback.textContent = text;
+  }
+
+  function formatDateTime(iso: string): string {
+    const dt = new Date(iso);
+    return Number.isNaN(dt.getTime())
+      ? iso
+      : dt.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function updateMetrics(metrics: Record<string, number> | null) {
+    if (!metrics) return;
+    document.querySelectorAll<HTMLElement>('[data-tm]').forEach((el) => {
+      const key = el.dataset.tm || '';
+      el.textContent = key in metrics ? String(metrics[key]) : '—';
+    });
+  }
+
+  async function loadList() {
+    const qs = new URLSearchParams({
+      page: String(page),
+      pageSize: '20',
+      stage: stageFilter.value,
+      status: statusFilter.value,
+      delayed: delayedOnly.checked ? 'true' : 'false',
+      q: searchInput.value.trim(),
+    });
+    const res = await fetch(`/api/admin/tracking?${qs}`);
+    tbody.replaceChildren();
+    if (!res.ok) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.className = 'empty-state';
+      td.textContent = 'Failed to load installation tracking records (ensure migration 0006 is applied).';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    const data = (await res.json()) as {
+      items: TrackingRow[];
+      total: number;
+      page: number;
+      totalPages: number;
+      metrics: Record<string, number>;
+    };
+
+    updateMetrics(data.metrics);
+    totalPages = data.totalPages || 1;
+    summaryEl.textContent = `${data.total} installation${data.total === 1 ? '' : 's'} · Page ${data.page} of ${totalPages}`;
+    prevBtn.disabled = data.page <= 1;
+    nextBtn.disabled = data.page >= totalPages;
+
+    if (data.items.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.className = 'empty-state';
+      td.textContent = 'No tracked installations match the current filters.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for (const r of data.items) {
+      const tr = document.createElement('tr');
+
+      const tdTid = document.createElement('td');
+      const tidCode = document.createElement('strong');
+      tidCode.className = 'tabular';
+      tidCode.textContent = r.tracking_id;
+      tdTid.appendChild(tidCode);
+
+      const tdCust = document.createElement('td');
+      const cName = document.createElement('strong');
+      cName.textContent = r.customer_name;
+      const cPh = document.createElement('div');
+      cPh.className = 'field-hint tabular';
+      cPh.textContent = r.customer_phone;
+      tdCust.append(cName, cPh);
+
+      const tdProj = document.createElement('td');
+      tdProj.textContent = r.projects?.title || '—';
+
+      const tdStage = document.createElement('td');
+      tdStage.textContent = STAGE_LABELS[r.current_stage] || r.current_stage;
+
+      const tdEta = document.createElement('td');
+      tdEta.className = 'tabular';
+      tdEta.textContent = r.expected_completion_date || '—';
+
+      const tdStat = document.createElement('td');
+      const stB = document.createElement('span');
+      stB.className =
+        r.overall_status === 'completed'
+          ? 'badge badge--success'
+          : r.is_delayed || r.overall_status === 'on_hold'
+            ? 'badge badge--danger'
+            : 'badge badge--amber';
+      stB.textContent = r.is_delayed && r.overall_status !== 'on_hold' ? 'Delayed' : r.overall_status;
+      tdStat.appendChild(stB);
+
+      const tdAct = document.createElement('td');
+      const wrap = document.createElement('div');
+      wrap.className = 'row-actions';
+      const manageBtn = document.createElement('button');
+      manageBtn.type = 'button';
+      manageBtn.className = 'btn btn--navy btn--sm';
+      manageBtn.textContent = 'Manage';
+      manageBtn.addEventListener('click', () => openDetail(r.id));
+      wrap.appendChild(manageBtn);
+
+      if (isOwner) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn--outline btn--sm';
+        delBtn.style.color = '#8b2620';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', async () => {
+          if (!window.confirm(`Delete tracking record ${r.tracking_id}? The linked project record remains intact.`)) return;
+          const dr = await fetch(`/api/admin/tracking/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
+          if (dr.ok) {
+            showMsg('success', `Deleted tracking record ${r.tracking_id}.`);
+            loadList();
+          } else {
+            showMsg('error', 'Failed to delete tracking record.');
+          }
+        });
+        wrap.appendChild(delBtn);
+      }
+      tdAct.appendChild(wrap);
+
+      tr.append(tdTid, tdCust, tdProj, tdStage, tdEta, tdStat, tdAct);
+      tbody.appendChild(tr);
+    }
+  }
+
+  async function openConvertDialog(preselectEnquiryId = '') {
+    convEnqSel.replaceChildren();
+    const loadingOpt = document.createElement('option');
+    loadingOpt.value = '';
+    loadingOpt.textContent = 'Loading enquiries…';
+    convEnqSel.appendChild(loadingOpt);
+    convDialog.showModal();
+
+    const res = await fetch('/api/admin/enquiries?page=1&pageSize=50');
+    convEnqSel.replaceChildren();
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = 'Select a customer enquiry…';
+    convEnqSel.appendChild(emptyOpt);
+
+    if (res.ok) {
+      const data = (await res.json()) as {
+        items: Array<{ id: string; name: string; phone: string; service_requested: string }>;
+      };
+      for (const e of data.items) {
+        const opt = document.createElement('option');
+        opt.value = e.id;
+        opt.textContent = `${e.name} (${e.phone}) — ${e.service_requested}`;
+        if (preselectEnquiryId && e.id === preselectEnquiryId) opt.selected = true;
+        convEnqSel.appendChild(opt);
+      }
+    }
+  }
+
+  function makeMetaItem(label: string, val: string): HTMLElement {
+    const d = document.createElement('div');
+    const lbl = document.createElement('div');
+    lbl.className = 'trka-meta-lbl';
+    lbl.textContent = label;
+    const v = document.createElement('div');
+    v.textContent = val;
+    d.append(lbl, v);
+    return d;
+  }
+
+  async function openDetail(id: string) {
+    activeTrackingId = id;
+    const res = await fetch(`/api/admin/tracking/${encodeURIComponent(id)}`);
+    if (!res.ok) {
+      showMsg('error', 'Failed to load installation details.');
+      return;
+    }
+
+    const data = (await res.json()) as {
+      tracking: TrackingRow & { customer_summary: string; internal_notes: string };
+      milestones: MilestoneRow[];
+      photos: PhotoRow[];
+      notifications: NotifRow[];
+      audit_logs: AuditRow[];
+    };
+
+    const t = data.tracking;
+    detailTitle.textContent = `${t.projects?.title || 'Installation'} (${t.tracking_id})`;
+    detailSub.textContent = `${t.customer_name} · ${t.customer_phone}${t.customer_email ? ` · ${t.customer_email}` : ''}`;
+
+    detailMeta.replaceChildren(
+      makeMetaItem('Tracking ID', t.tracking_id),
+      makeMetaItem('Location', t.projects?.location || '—'),
+      makeMetaItem('Current Stage', STAGE_LABELS[t.current_stage] || t.current_stage),
+      makeMetaItem('Overall Status', t.is_delayed ? `${t.overall_status} (Delayed)` : t.overall_status),
+      makeMetaItem('Estimated Completion', t.expected_completion_date || 'Not set')
+    );
+
+    msList.replaceChildren();
+    phMsSel.replaceChildren();
+    for (const ms of data.milestones) {
+      const li = document.createElement('li');
+      const line = document.createElement('div');
+      const st = document.createElement('strong');
+      st.textContent = `${ms.stage_order}. ${ms.title}`;
+      const b = document.createElement('span');
+      b.className =
+        ms.completion_status === 'completed'
+          ? 'badge badge--success'
+          : ms.completion_status === 'on_hold'
+            ? 'badge badge--danger'
+            : ms.completion_status === 'in_progress'
+              ? 'badge badge--amber'
+              : 'badge';
+      b.style.marginLeft = '0.5rem';
+      b.textContent = ms.completion_status;
+      line.append(st, b);
+      li.appendChild(line);
+
+      if (ms.customer_description) {
+        const cd = document.createElement('div');
+        cd.className = 'field-hint';
+        cd.textContent = `Customer update: ${ms.customer_description}`;
+        li.appendChild(cd);
+      }
+      if (ms.internal_notes) {
+        const ind = document.createElement('div');
+        ind.className = 'field-hint';
+        ind.style.color = '#8b2620';
+        ind.textContent = `Internal: ${ms.internal_notes}`;
+        li.appendChild(ind);
+      }
+      msList.appendChild(li);
+
+      const opt = document.createElement('option');
+      opt.value = ms.id;
+      opt.textContent = `${ms.stage_order}. ${ms.title}`;
+      if (ms.stage === t.current_stage) opt.selected = true;
+      phMsSel.appendChild(opt);
+    }
+
+    (stageForm.elements.namedItem('stage') as HTMLSelectElement).value = t.current_stage;
+    const currentMs = data.milestones.find((m) => m.stage === t.current_stage);
+    (stageForm.elements.namedItem('completion_status') as HTMLSelectElement).value =
+      currentMs?.completion_status || 'in_progress';
+    (stageForm.elements.namedItem('customer_description') as HTMLTextAreaElement).value =
+      currentMs?.customer_description || '';
+    (stageForm.elements.namedItem('customer_summary') as HTMLInputElement).value =
+      t.customer_summary || '';
+    (stageForm.elements.namedItem('internal_notes') as HTMLTextAreaElement).value =
+      currentMs?.internal_notes || '';
+    (stageForm.elements.namedItem('reason') as HTMLInputElement).value = '';
+    (stageForm.elements.namedItem('allow_correction') as HTMLInputElement).checked = false;
+
+    (estForm.elements.namedItem('expected_completion_date') as HTMLInputElement).value =
+      t.expected_completion_date || '';
+    (estForm.elements.namedItem('mark_delayed') as HTMLInputElement).checked =
+      t.overall_status === 'on_hold';
+    (estForm.elements.namedItem('reason') as HTMLInputElement).value = '';
+
+    photosList.replaceChildren();
+    if (data.photos.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'field-hint';
+      p.textContent = 'No progress photos uploaded yet.';
+      photosList.appendChild(p);
+    } else {
+      for (const ph of data.photos) {
+        const card = document.createElement('div');
+        card.className = 'media-card';
+        if (ph.signed_url) {
+          const img = document.createElement('img');
+          img.className = 'media-card__img';
+          img.src = ph.signed_url;
+          img.alt = ph.alt_text;
+          card.appendChild(img);
+        }
+        const body = document.createElement('div');
+        body.className = 'media-card__body';
+        const badge = document.createElement('span');
+        badge.className = ph.is_customer_visible ? 'badge badge--success' : 'badge';
+        badge.textContent = ph.is_customer_visible ? 'Customer visible' : 'Admin private';
+        const cap = document.createElement('div');
+        cap.className = 'field-hint';
+        cap.textContent = ph.caption || ph.alt_text;
+        const actions = document.createElement('div');
+        actions.className = 'row-actions';
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'btn btn--outline btn--sm';
+        toggleBtn.textContent = ph.is_customer_visible ? 'Hide from customer' : 'Show to customer';
+        toggleBtn.addEventListener('click', async () => {
+          const r = await fetch(`/api/admin/tracking/${encodeURIComponent(id)}/media`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              media_id: ph.id,
+              is_customer_visible: !ph.is_customer_visible,
+            }),
+          });
+          if (r.ok) openDetail(id);
+          else showMsg('error', 'Failed to update visibility.');
+        });
+        actions.appendChild(toggleBtn);
+
+        if (isOwner) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn--outline btn--sm';
+          delBtn.style.color = '#8b2620';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', async () => {
+            if (!window.confirm('Delete this private progress photo permanently?')) return;
+            const r = await fetch(
+              `/api/admin/tracking/${encodeURIComponent(id)}/media?mediaId=${encodeURIComponent(ph.id)}`,
+              { method: 'DELETE' }
+            );
+            if (r.ok) openDetail(id);
+            else showMsg('error', 'Failed to delete photograph.');
+          });
+          actions.appendChild(delBtn);
+        }
+
+        body.append(badge, cap, actions);
+        card.appendChild(body);
+        photosList.appendChild(card);
+      }
+    }
+
+    notifTbody.replaceChildren();
+    if (data.notifications.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 6;
+      td.className = 'empty-state';
+      td.textContent = 'No notifications logged yet.';
+      tr.appendChild(td);
+      notifTbody.appendChild(tr);
+    } else {
+      for (const n of data.notifications) {
+        const tr = document.createElement('tr');
+        const tdTime = document.createElement('td');
+        tdTime.className = 'tabular';
+        tdTime.textContent = formatDateTime(n.created_at);
+        const tdType = document.createElement('td');
+        tdType.textContent = n.notification_type;
+        const tdCh = document.createElement('td');
+        tdCh.textContent = n.channel;
+        const tdRec = document.createElement('td');
+        tdRec.className = 'tabular';
+        tdRec.textContent = n.recipient;
+        const tdSt = document.createElement('td');
+        tdSt.textContent = `${n.delivery_status} (${n.provider})`;
+        const tdAct = document.createElement('td');
+        if (
+          n.notification_type !== 'verification_code' &&
+          (n.delivery_status === 'failed' || n.delivery_status === 'queued_awaiting_provider')
+        ) {
+          const retryBtn = document.createElement('button');
+          retryBtn.type = 'button';
+          retryBtn.className = 'btn btn--outline btn--sm';
+          retryBtn.textContent = 'Retry';
+          retryBtn.addEventListener('click', async () => {
+            const rr = await fetch('/api/admin/tracking/notifications/retry', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ notification_id: n.id }),
+            });
+            if (rr.ok) openDetail(id);
+            else showMsg('error', 'Notification retry failed.');
+          });
+          tdAct.appendChild(retryBtn);
+        } else {
+          tdAct.textContent = '—';
+        }
+        tr.append(tdTime, tdType, tdCh, tdRec, tdSt, tdAct);
+        notifTbody.appendChild(tr);
+      }
+    }
+
+    auditTbody.replaceChildren();
+    for (const a of data.audit_logs) {
+      const tr = document.createElement('tr');
+      const t1 = document.createElement('td');
+      t1.className = 'tabular';
+      t1.textContent = formatDateTime(a.created_at);
+      const t2 = document.createElement('td');
+      t2.textContent = a.action;
+      const t3 = document.createElement('td');
+      t3.textContent = a.stage || '—';
+      const t4 = document.createElement('td');
+      t4.textContent = a.reason || '—';
+      tr.append(t1, t2, t3, t4);
+      auditTbody.appendChild(tr);
+    }
+
+    if (!detailDialog.open) detailDialog.showModal();
+  }
+
+  document.getElementById('trka-convert-btn')?.addEventListener('click', () => openConvertDialog());
+  document.getElementById('trka-conv-close')?.addEventListener('click', () => convDialog.close());
+  document.getElementById('trka-detail-close')?.addEventListener('click', () => detailDialog.close());
+
+  convForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('conv-submit-btn') as HTMLButtonElement;
+    const fd = new FormData(convForm);
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/tracking/convert-enquiry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enquiry_id: String(fd.get('enquiry_id') || ''),
+          project_title: String(fd.get('project_title') || '').trim(),
+          location: String(fd.get('location') || '').trim(),
+          project_category: String(fd.get('project_category') || 'residential'),
+          system_type: String(fd.get('system_type') || 'on-grid'),
+          capacity_kw: String(fd.get('capacity_kw') || '').trim() || null,
+          expected_completion_date: String(fd.get('expected_completion_date') || '').trim() || null,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        created?: { id: string; tracking_id: string };
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.created) {
+        showMsg('error', data?.error || 'Failed to convert enquiry.');
+        return;
+      }
+      convDialog.close();
+      convForm.reset();
+      showMsg('success', `Created installation tracking ID ${data.created.tracking_id}.`);
+      loadList();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  stageForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeTrackingId) return;
+    const btn = document.getElementById('st-save-btn') as HTMLButtonElement;
+    const fd = new FormData(stageForm);
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/tracking/${encodeURIComponent(activeTrackingId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          stage: String(fd.get('stage') || ''),
+          completion_status: String(fd.get('completion_status') || ''),
+          customer_description: String(fd.get('customer_description') || ''),
+          customer_summary: String(fd.get('customer_summary') || ''),
+          internal_notes: String(fd.get('internal_notes') || ''),
+          reason: String(fd.get('reason') || ''),
+          allow_correction: (stageForm.elements.namedItem('allow_correction') as HTMLInputElement).checked,
+          notify_customer: (stageForm.elements.namedItem('notify_customer') as HTMLInputElement).checked,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        showMsg('error', data?.error || 'Failed to save stage update.');
+        return;
+      }
+      showMsg('success', 'Installation progress updated.');
+      await openDetail(activeTrackingId);
+      loadList();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  estForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeTrackingId) return;
+    const btn = document.getElementById('est-save-btn') as HTMLButtonElement;
+    const fd = new FormData(estForm);
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/tracking/${encodeURIComponent(activeTrackingId)}/estimate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expected_completion_date: String(fd.get('expected_completion_date') || '') || null,
+          mark_delayed: (estForm.elements.namedItem('mark_delayed') as HTMLInputElement).checked,
+          reason: String(fd.get('reason') || ''),
+          notify_customer: (estForm.elements.namedItem('notify_customer') as HTMLInputElement).checked,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        showMsg('error', data?.error || 'Failed to update estimate.');
+        return;
+      }
+      showMsg('success', 'Completion estimate updated.');
+      await openDetail(activeTrackingId);
+      loadList();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  photoForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeTrackingId) return;
+    const fileInput = document.getElementById('ph-file') as HTMLInputElement;
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    const btn = document.getElementById('ph-upload-btn') as HTMLButtonElement;
+    const fd = new FormData(photoForm);
+    fd.set('file', file);
+    fd.set(
+      'is_customer_visible',
+      (photoForm.elements.namedItem('is_customer_visible') as HTMLInputElement).checked
+        ? 'true'
+        : 'false'
+    );
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/tracking/${encodeURIComponent(activeTrackingId)}/media`, {
+        method: 'POST',
+        body: fd,
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        showMsg('error', data?.error || 'Upload failed.');
+        return;
+      }
+      photoForm.reset();
+      showMsg('success', 'Photograph uploaded to private installation-media bucket.');
+      await openDetail(activeTrackingId);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  searchInput.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      page = 1;
+      loadList();
+    }, 280);
+  });
+  stageFilter.addEventListener('change', () => {
+    page = 1;
+    loadList();
+  });
+  statusFilter.addEventListener('change', () => {
+    page = 1;
+    loadList();
+  });
+  delayedOnly.addEventListener('change', () => {
+    page = 1;
+    loadList();
+  });
+  prevBtn.addEventListener('click', () => {
+    if (page > 1) {
+      page -= 1;
+      loadList();
+    }
+  });
+  nextBtn.addEventListener('click', () => {
+    if (page < totalPages) {
+      page += 1;
+      loadList();
+    }
+  });
+
+  const initialConvert = new URLSearchParams(window.location.search).get('convert');
+  loadList();
+  if (initialConvert) openConvertDialog(initialConvert);
+</script>
+
+<style>
+  .trka-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--navy);
+  }
+
+  .trka-detail-body {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .trka-meta-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    padding: 0.85rem;
+    border-radius: var(--radius-md);
+    background: var(--surface-warm);
+  }
+
+  :global(.trka-meta-lbl) {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--teal);
+  }
+
+  .trka-sub {
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .trka-sub h4 {
+    margin-bottom: 0.75rem;
+    font-size: 1rem;
+  }
+
+  .trka-ms-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+  }
+</style>
