@@ -7,15 +7,52 @@ const isOwner = Astro.locals.admin?.role === 'owner';
   <div id="prj-feedback" class="alert feedback-banner" hidden role="status"></div>
 
   <div class="alert alert--info" style="margin-bottom: 1.25rem;">
-    <strong>Verified Projects Policy:</strong> Only add genuine completed installations. Leave
-    capacity (kW) and completion date blank if not yet verified. Projects start as drafts until you
-    explicitly publish them.
+    <strong>Verified Projects Policy:</strong> Only verified, <em>Completed</em> installations may be
+    published to the public showcase. Draft and archived projects remain strictly private.
+  </div>
+
+  <!-- Live Database-Driven Metrics -->
+  <div class="stat-grid" style="margin-bottom: 1.25rem;" aria-label="Project metrics" id="prj-metrics">
+    <div class="stat-card"><div class="stat-card__label">Total</div><div class="stat-card__value tabular" data-m="total">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Published</div><div class="stat-card__value tabular" data-m="published">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Draft</div><div class="stat-card__value tabular" data-m="draft">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Archived</div><div class="stat-card__value tabular" data-m="archived">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Residential</div><div class="stat-card__value tabular" data-m="residential">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Commercial</div><div class="stat-card__value tabular" data-m="commercial">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Industrial</div><div class="stat-card__value tabular" data-m="industrial">—</div></div>
+    <div class="stat-card"><div class="stat-card__label">Featured</div><div class="stat-card__value tabular" data-m="featured">—</div></div>
   </div>
 
   <div class="panel" data-is-owner={isOwner ? 'true' : 'false'}>
     <div class="panel__header">
-      <h2>Project Gallery</h2>
-      <button type="button" class="btn btn--primary btn--sm" id="prj-add-btn">Add project</button>
+      <h2>Project Showcase</h2>
+      <div class="toolbar">
+        <input type="search" id="prj-search" placeholder="Search title, city, location…" aria-label="Search projects" />
+        <select id="prj-cat-filter" aria-label="Filter by category">
+          <option value="all">All categories</option>
+          <option value="residential">Residential</option>
+          <option value="commercial">Commercial</option>
+          <option value="industrial">Industrial</option>
+        </select>
+        <select id="prj-life-filter" aria-label="Filter by lifecycle status">
+          <option value="all">All lifecycle</option>
+          <option value="draft">Draft</option>
+          <option value="completed">Completed</option>
+          <option value="archived">Archived</option>
+        </select>
+        <select id="prj-pub-filter" aria-label="Filter by publication">
+          <option value="all">All visibility</option>
+          <option value="published">Published</option>
+          <option value="draft">Unpublished</option>
+        </select>
+        <select id="prj-sort" aria-label="Sort projects">
+          <option value="latest">Latest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="order">Display order</option>
+          <option value="capacity_desc">Capacity (high–low)</option>
+        </select>
+        <button type="button" class="btn btn--primary btn--sm" id="prj-add-btn">Add project</button>
+      </div>
     </div>
 
     <div class="table-wrap">
@@ -23,8 +60,8 @@ const isOwner = Astro.locals.admin?.role === 'owner';
         <thead>
           <tr>
             <th>Project</th>
+            <th>Category</th>
             <th>Location</th>
-            <th>System</th>
             <th>Capacity</th>
             <th>Photos</th>
             <th>Status</th>
@@ -36,10 +73,18 @@ const isOwner = Astro.locals.admin?.role === 'owner';
         </tbody>
       </table>
     </div>
+
+    <div class="pagination">
+      <span id="prj-summary">0 projects</span>
+      <div style="display:flex; gap:0.5rem;">
+        <button type="button" class="btn btn--outline btn--sm" id="prj-prev" disabled>Previous</button>
+        <button type="button" class="btn btn--outline btn--sm" id="prj-next" disabled>Next</button>
+      </div>
+    </div>
   </div>
 
   <!-- Add / Edit Project Dialog -->
-  <dialog id="prj-dialog" class="admin-dialog" aria-labelledby="prj-dialog-title">
+  <dialog id="prj-dialog" class="admin-dialog" style="width:min(760px,95vw);" aria-labelledby="prj-dialog-title">
     <form id="prj-form" method="dialog">
       <div class="dialog__head">
         <h3 id="prj-dialog-title">Add Project</h3>
@@ -53,11 +98,19 @@ const isOwner = Astro.locals.admin?.role === 'owner';
             <input id="prj-title" name="title" type="text" required minlength="3" maxlength="140" />
           </div>
           <div class="field">
-            <label for="prj-location">Location *</label>
-            <input id="prj-location" name="location" type="text" required placeholder="e.g. Lakhanpur, Jaunpur" />
+            <label for="prj-slug">Slug (optional)</label>
+            <input id="prj-slug" name="slug" type="text" placeholder="auto-from-title" />
           </div>
         </div>
         <div class="form-grid-2">
+          <div class="field">
+            <label for="prj-cat">Category *</label>
+            <select id="prj-cat" name="project_category" required>
+              <option value="residential">Residential</option>
+              <option value="commercial">Commercial</option>
+              <option value="industrial">Industrial</option>
+            </select>
+          </div>
           <div class="field">
             <label for="prj-type">System type *</label>
             <select id="prj-type" name="system_type" required>
@@ -68,36 +121,66 @@ const isOwner = Astro.locals.admin?.role === 'owner';
               <option value="maintenance">Maintenance</option>
             </select>
           </div>
+        </div>
+        <div class="form-grid-2">
           <div class="field">
-            <label for="prj-status">Status</label>
-            <select id="prj-status" name="status">
-              <option value="draft">Draft (private)</option>
-              <option value="published">Published (public)</option>
-            </select>
+            <label for="prj-loc">Locality / Area *</label>
+            <input id="prj-loc" name="location" type="text" required placeholder="e.g. Shahganj Road, Jaunpur" />
+          </div>
+          <div class="field">
+            <label for="prj-city">City</label>
+            <input id="prj-city" name="city" type="text" maxlength="100" placeholder="e.g. Jaunpur" />
           </div>
         </div>
         <div class="form-grid-2">
+          <div class="field">
+            <label for="prj-state">State</label>
+            <input id="prj-state" name="state" type="text" maxlength="100" value="Uttar Pradesh" />
+          </div>
           <div class="field">
             <label for="prj-kw">Verified capacity (kW, optional)</label>
-            <input id="prj-kw" name="capacity_kw" type="number" step="0.01" min="0.1" placeholder="Leave blank if unverified" />
+            <input id="prj-kw" name="capacity_kw" type="number" step="0.01" min="0.1" />
           </div>
-          <div class="field">
-            <label for="prj-date">Verified completion date (optional)</label>
-            <input id="prj-date" name="completion_date" type="date" />
-          </div>
-        </div>
-        <div class="field">
-          <label for="prj-desc">Description</label>
-          <textarea id="prj-desc" name="description" maxlength="3000"></textarea>
         </div>
         <div class="form-grid-2">
+          <div class="field">
+            <label for="prj-pdate">Project start date (optional)</label>
+            <input id="prj-pdate" name="project_date" type="date" />
+          </div>
+          <div class="field">
+            <label for="prj-cdate">Verified completion date (optional)</label>
+            <input id="prj-cdate" name="completion_date" type="date" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="prj-life">Lifecycle status</label>
+            <select id="prj-life" name="project_status">
+              <option value="draft">Draft</option>
+              <option value="completed">Completed</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
           <div class="field">
             <label for="prj-order">Display order</label>
             <input id="prj-order" name="display_order" type="number" min="0" value="0" />
           </div>
-          <div class="check-row" style="align-items:end; padding-bottom:0.65rem;">
-            <label><input type="checkbox" name="is_featured" /> Feature on homepage</label>
-          </div>
+        </div>
+        <div class="field">
+          <label for="prj-short">Short description</label>
+          <input id="prj-short" name="short_description" type="text" maxlength="320" />
+        </div>
+        <div class="field">
+          <label for="prj-desc">Full description</label>
+          <textarea id="prj-desc" name="description" maxlength="4000"></textarea>
+        </div>
+        <div class="field">
+          <label for="prj-tech">Verified technical details (JSON object, optional)</label>
+          <textarea id="prj-tech" name="technical_details" style="min-height:84px; font-family:monospace; font-size:0.84rem;" placeholder='{"module_type":"Mono PERC","mounting":"Elevated RCC"}'></textarea>
+        </div>
+        <div class="check-row">
+          <label><input type="checkbox" name="is_featured" /> Featured project</label>
+          <label><input type="checkbox" name="publish_now" /> Published (requires Completed status + factual description)</label>
         </div>
       </div>
       <div class="dialog__foot">
@@ -106,10 +189,10 @@ const isOwner = Astro.locals.admin?.role === 'owner';
     </form>
   </dialog>
 
-  <!-- Inline Photo Upload Dialog -->
-  <dialog id="prj-img-dialog" class="admin-dialog" aria-labelledby="prj-img-title">
+  <!-- Project Media Manager Dialog -->
+  <dialog id="prj-img-dialog" class="admin-dialog" style="width:min(780px,95vw);" aria-labelledby="prj-img-title">
     <div class="dialog__head">
-      <h3 id="prj-img-title">Project Photos</h3>
+      <h3 id="prj-img-title">Project Photographs</h3>
       <button type="button" class="btn btn--outline btn--sm" id="prj-img-close">Close</button>
     </div>
     <div class="dialog__body">
@@ -117,26 +200,47 @@ const isOwner = Astro.locals.admin?.role === 'owner';
       <hr class="divider" />
       <form id="prj-img-form" class="stack-md">
         <input type="hidden" name="project_id" />
-        <div class="field">
-          <label for="prj-img-file">Upload new photo (JPEG, PNG, WebP, AVIF · max 5 MB)</label>
-          <input id="prj-img-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" required />
+        <input type="hidden" name="replace_media_id" />
+        <p id="prj-img-mode" class="field-hint">Upload photo(s) to <code>project-media</code> (JPEG, PNG, WebP, AVIF · max 5 MB each · re-encoded to WebP with EXIF stripped).</p>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="prj-img-file">Photo file(s) *</label>
+            <input id="prj-img-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required />
+          </div>
+          <div class="field">
+            <label for="prj-img-cat">Image category</label>
+            <select id="prj-img-cat" name="image_category">
+              <option value="gallery">Gallery</option>
+              <option value="main">Main project image</option>
+              <option value="before">Before</option>
+              <option value="after">After</option>
+              <option value="installation">Installation</option>
+              <option value="equipment">Equipment</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="prj-img-alt">Descriptive alt text *</label>
+            <input id="prj-img-alt" name="alt_text" type="text" required minlength="2" maxlength="240" />
+          </div>
+          <div class="field">
+            <label for="prj-img-pair">Before/After pair key (optional)</label>
+            <input id="prj-img-pair" name="pair_key" type="text" maxlength="64" placeholder="e.g. roof-west" />
+          </div>
         </div>
         <div class="field">
-          <label for="prj-img-alt">Descriptive alt text *</label>
-          <input id="prj-img-alt" name="alt_text" type="text" required minlength="2" maxlength="240" placeholder="Describe what is shown in the photograph" />
+          <label for="prj-img-cap">Caption (optional)</label>
+          <input id="prj-img-cap" name="caption" type="text" maxlength="300" />
         </div>
-        <button type="submit" class="btn btn--primary btn--sm" id="prj-img-submit">Upload & attach</button>
+        <div class="check-row">
+          <label><input type="checkbox" name="is_primary" /> Set as primary image</label>
+        </div>
+        <div style="display:flex; gap:0.5rem;">
+          <button type="submit" class="btn btn--primary btn--sm" id="prj-img-submit">Upload &amp; optimize</button>
+          <button type="button" class="btn btn--outline btn--sm" id="prj-img-cancel-rep" hidden>Cancel replace</button>
+        </div>
       </form>
-    </div>
-  </dialog>
-
-  <!-- Delete Dialog -->
-  <dialog id="prj-del-dialog" class="admin-dialog" style="width:min(420px,94vw);">
-    <div class="dialog__head"><h3>Delete project?</h3></div>
-    <div class="dialog__body"><p id="prj-del-text"></p></div>
-    <div class="dialog__foot">
-      <button type="button" class="btn btn--outline btn--sm" id="prj-del-cancel">Cancel</button>
-      <button type="button" class="btn btn--danger btn--sm" id="prj-del-confirm">Delete</button>
     </div>
   </dialog>
 </AdminLayout>
@@ -146,16 +250,29 @@ const isOwner = Astro.locals.admin?.role === 'owner';
     id: string;
     public_url: string;
     alt_text: string;
+    caption: string;
+    image_category: string;
+    is_primary: boolean;
+    display_order: number;
+    pair_key: string | null;
   }
 
   interface ProjectRow {
     id: string;
+    slug: string;
     title: string;
-    location: string;
+    short_description: string;
+    description: string;
+    project_category: string;
     system_type: string;
     capacity_kw: number | null;
+    location: string;
+    city: string;
+    state: string;
+    project_date: string | null;
     completion_date: string | null;
-    description: string;
+    technical_details: Record<string, unknown>;
+    project_status: 'draft' | 'completed' | 'archived';
     status: 'draft' | 'published';
     is_featured: boolean;
     display_order: number;
@@ -165,25 +282,32 @@ const isOwner = Astro.locals.admin?.role === 'owner';
   const tbody = document.getElementById('prj-tbody') as HTMLTableSectionElement;
   const isOwner = document.querySelector<HTMLElement>('[data-is-owner]')?.dataset.isOwner === 'true';
   const feedback = document.getElementById('prj-feedback') as HTMLElement;
-  const addBtn = document.getElementById('prj-add-btn') as HTMLButtonElement;
+  const summaryEl = document.getElementById('prj-summary') as HTMLElement;
+  const prevBtn = document.getElementById('prj-prev') as HTMLButtonElement;
+  const nextBtn = document.getElementById('prj-next') as HTMLButtonElement;
+
+  const searchInput = document.getElementById('prj-search') as HTMLInputElement;
+  const catFilter = document.getElementById('prj-cat-filter') as HTMLSelectElement;
+  const lifeFilter = document.getElementById('prj-life-filter') as HTMLSelectElement;
+  const pubFilter = document.getElementById('prj-pub-filter') as HTMLSelectElement;
+  const sortSelect = document.getElementById('prj-sort') as HTMLSelectElement;
+
   const dialog = document.getElementById('prj-dialog') as HTMLDialogElement;
   const dialogTitle = document.getElementById('prj-dialog-title') as HTMLElement;
   const form = document.getElementById('prj-form') as HTMLFormElement;
-  const cancelBtn = document.getElementById('prj-cancel') as HTMLButtonElement;
   const saveBtn = document.getElementById('prj-save-btn') as HTMLButtonElement;
 
   const imgDialog = document.getElementById('prj-img-dialog') as HTMLDialogElement;
   const imgTitle = document.getElementById('prj-img-title') as HTMLElement;
   const imgExisting = document.getElementById('prj-img-existing') as HTMLElement;
   const imgForm = document.getElementById('prj-img-form') as HTMLFormElement;
-  const imgClose = document.getElementById('prj-img-close') as HTMLButtonElement;
-  const imgSubmit = document.getElementById('prj-img-submit') as HTMLButtonElement;
+  const imgMode = document.getElementById('prj-img-mode') as HTMLElement;
+  const cancelRepBtn = document.getElementById('prj-img-cancel-rep') as HTMLButtonElement;
 
-  const delDialog = document.getElementById('prj-del-dialog') as HTMLDialogElement;
-  const delText = document.getElementById('prj-del-text') as HTMLElement;
-  const delCancel = document.getElementById('prj-del-cancel') as HTMLButtonElement;
-  const delConfirm = document.getElementById('prj-del-confirm') as HTMLButtonElement;
-  let pendingDeleteId: string | null = null;
+  let page = 1;
+  let totalPages = 1;
+  let searchTimer: number | undefined;
+  let activeMediaProjectId = '';
 
   function showMsg(type: 'success' | 'error', text: string) {
     feedback.hidden = false;
@@ -191,183 +315,213 @@ const isOwner = Astro.locals.admin?.role === 'owner';
     feedback.textContent = text;
   }
 
+  function updateMetrics(m: Record<string, number> | null) {
+    if (!m) return;
+    document.querySelectorAll<HTMLElement>('[data-m]').forEach((el) => {
+      const key = el.dataset.m || '';
+      el.textContent = key in m ? String(m[key]) : '—';
+    });
+  }
+
   function openForm(item?: ProjectRow) {
     form.reset();
-    dialogTitle.textContent = item ? 'Edit Project' : 'Add Project';
+    dialogTitle.textContent = item ? `Edit Project — ${item.title}` : 'Add Project';
     (form.elements.namedItem('id') as HTMLInputElement).value = item?.id || '';
     (form.elements.namedItem('title') as HTMLInputElement).value = item?.title || '';
-    (form.elements.namedItem('location') as HTMLInputElement).value = item?.location || '';
+    (form.elements.namedItem('slug') as HTMLInputElement).value = item?.slug || '';
+    (form.elements.namedItem('project_category') as HTMLSelectElement).value = item?.project_category || 'residential';
     (form.elements.namedItem('system_type') as HTMLSelectElement).value = item?.system_type || 'on-grid';
-    (form.elements.namedItem('status') as HTMLSelectElement).value = item?.status || 'draft';
+    (form.elements.namedItem('location') as HTMLInputElement).value = item?.location || '';
+    (form.elements.namedItem('city') as HTMLInputElement).value = item?.city || '';
+    (form.elements.namedItem('state') as HTMLInputElement).value = item?.state || 'Uttar Pradesh';
     (form.elements.namedItem('capacity_kw') as HTMLInputElement).value =
       item?.capacity_kw !== null && item?.capacity_kw !== undefined ? String(item.capacity_kw) : '';
+    (form.elements.namedItem('project_date') as HTMLInputElement).value = item?.project_date || '';
     (form.elements.namedItem('completion_date') as HTMLInputElement).value = item?.completion_date || '';
-    (form.elements.namedItem('description') as HTMLTextAreaElement).value = item?.description || '';
+    (form.elements.namedItem('project_status') as HTMLSelectElement).value = item?.project_status || 'draft';
     (form.elements.namedItem('display_order') as HTMLInputElement).value = String(item?.display_order ?? 0);
+    (form.elements.namedItem('short_description') as HTMLInputElement).value = item?.short_description || '';
+    (form.elements.namedItem('description') as HTMLTextAreaElement).value = item?.description || '';
+    (form.elements.namedItem('technical_details') as HTMLTextAreaElement).value = JSON.stringify(
+      item?.technical_details || {},
+      null,
+      2
+    );
     (form.elements.namedItem('is_featured') as HTMLInputElement).checked = Boolean(item?.is_featured);
+    (form.elements.namedItem('publish_now') as HTMLInputElement).checked = item?.status === 'published';
     dialog.showModal();
   }
 
-  function openPhotos(project: ProjectRow) {
-    imgTitle.textContent = `Photos — ${project.title}`;
-    (imgForm.elements.namedItem('project_id') as HTMLInputElement).value = project.id;
+  function resetReplaceMode() {
+    (imgForm.elements.namedItem('replace_media_id') as HTMLInputElement).value = '';
+    imgMode.textContent = 'Upload photo(s) to project-media (JPEG, PNG, WebP, AVIF · max 5 MB each).';
+    cancelRepBtn.hidden = true;
+  }
+
+  async function refreshMediaList(projectId: string) {
+    const res = await fetch(`/api/admin/projects/${encodeURIComponent(projectId)}/media`);
     imgExisting.replaceChildren();
-    if (project.media.length === 0) {
-      const p = document.createElement('p');
-      p.style.color = 'var(--text-muted)';
-      p.textContent = 'No photos uploaded for this project yet.';
-      imgExisting.appendChild(p);
-    } else {
-      for (const m of project.media) {
-        const card = document.createElement('div');
-        card.className = 'media-card';
-        const img = document.createElement('img');
-        img.className = 'media-card__img';
-        img.src = m.public_url;
-        img.alt = m.alt_text;
-        const body = document.createElement('div');
-        body.className = 'media-card__body';
-        const alt = document.createElement('p');
-        alt.textContent = m.alt_text;
-        body.append(alt);
-        if (isOwner) {
-          const del = document.createElement('button');
-          del.type = 'button';
-          del.className = 'btn btn--outline btn--sm';
-          del.style.color = '#8b2620';
-          del.textContent = 'Remove photo';
-          del.addEventListener('click', async () => {
-            if (!window.confirm(`Permanently delete photo "${m.alt_text}" from Storage?`)) return;
-            del.disabled = true;
-            try {
-              const r = await fetch(`/api/admin/media?id=${encodeURIComponent(m.id)}`, {
-                method: 'DELETE',
-              });
-              if (r.ok) {
-                card.remove();
-                showMsg('success', 'Photo deleted.');
-                await loadProjects();
-              } else {
-                const d = (await r.json().catch(() => null)) as { error?: string } | null;
-                showMsg('error', d?.error || 'Failed to remove photo.');
-              }
-            } catch {
-              showMsg('error', 'Network error while removing photo.');
-            } finally {
-              del.disabled = false;
-            }
-          });
-          body.append(del);
-        }
-        card.append(img, body);
-        imgExisting.appendChild(card);
-      }
+    if (!res.ok) {
+      imgExisting.textContent = 'Unable to load project photographs.';
+      return;
     }
+    const { items } = (await res.json()) as { items: MediaRow[] };
+    if (items.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'field-hint';
+      p.textContent = 'No photographs uploaded yet.';
+      imgExisting.appendChild(p);
+      return;
+    }
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const m = items[idx];
+      const card = document.createElement('div');
+      card.className = 'media-card';
+      const img = document.createElement('img');
+      img.className = 'media-card__img';
+      img.src = m.public_url;
+      img.alt = m.alt_text;
+
+      const body = document.createElement('div');
+      body.className = 'media-card__body';
+      const badges = document.createElement('div');
+      badges.style.display = 'flex';
+      badges.style.flexWrap = 'wrap';
+      badges.style.gap = '0.3rem';
+      const catB = document.createElement('span');
+      catB.className = 'badge badge--navy';
+      catB.textContent = m.image_category;
+      badges.appendChild(catB);
+      if (m.is_primary) {
+        const pb = document.createElement('span');
+        pb.className = 'badge badge--success';
+        pb.textContent = 'Primary';
+        badges.appendChild(pb);
+      }
+      if (m.pair_key) {
+        const pk = document.createElement('span');
+        pk.className = 'badge badge--amber';
+        pk.textContent = `pair:${m.pair_key}`;
+        badges.appendChild(pk);
+      }
+
+      const alt = document.createElement('div');
+      alt.className = 'field-hint';
+      alt.textContent = m.caption || m.alt_text;
+
+      const actions = document.createElement('div');
+      actions.className = 'row-actions';
+      if (!m.is_primary) {
+        const setPrim = document.createElement('button');
+        setPrim.type = 'button';
+        setPrim.className = 'btn btn--navy btn--sm';
+        setPrim.textContent = 'Primary';
+        setPrim.addEventListener('click', async () => {
+          await fetch(`/api/admin/projects/${encodeURIComponent(projectId)}/media/${encodeURIComponent(m.id)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ is_primary: true }),
+          });
+          await refreshMediaList(projectId);
+          loadProjects();
+        });
+        actions.appendChild(setPrim);
+      }
+
+      if (idx > 0) {
+        const up = document.createElement('button');
+        up.type = 'button';
+        up.className = 'btn btn--outline btn--sm';
+        up.textContent = '↑';
+        up.addEventListener('click', async () => {
+          const prevItem = items[idx - 1];
+          const [r1, r2] = await Promise.all([
+            fetch(`/api/admin/projects/${encodeURIComponent(projectId)}/media/${encodeURIComponent(m.id)}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ display_order: Math.max(0, prevItem.display_order) }),
+            }),
+            fetch(`/api/admin/projects/${encodeURIComponent(projectId)}/media/${encodeURIComponent(prevItem.id)}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ display_order: m.display_order + 1 }),
+            }),
+          ]);
+          if (!r1.ok || !r2.ok) {
+            showMsg('error', 'Failed to reorder photographs.');
+          }
+          refreshMediaList(projectId);
+        });
+        actions.appendChild(up);
+      }
+
+      const rep = document.createElement('button');
+      rep.type = 'button';
+      rep.className = 'btn btn--outline btn--sm';
+      rep.textContent = 'Replace';
+      rep.addEventListener('click', () => {
+        (imgForm.elements.namedItem('replace_media_id') as HTMLInputElement).value = m.id;
+        (imgForm.elements.namedItem('alt_text') as HTMLInputElement).value = m.alt_text;
+        (imgForm.elements.namedItem('caption') as HTMLInputElement).value = m.caption || '';
+        (imgForm.elements.namedItem('image_category') as HTMLSelectElement).value = m.image_category || 'gallery';
+        (imgForm.elements.namedItem('pair_key') as HTMLInputElement).value = m.pair_key || '';
+        imgMode.textContent = `Replacing "${m.alt_text}" — select 1 replacement file.`;
+        cancelRepBtn.hidden = false;
+      });
+      actions.appendChild(rep);
+
+      if (isOwner) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn btn--outline btn--sm';
+        del.style.color = '#8b2620';
+        del.textContent = 'Delete';
+        del.addEventListener('click', async () => {
+          if (!window.confirm(`Delete photo "${m.alt_text}"?`)) return;
+          const dr = await fetch(
+            `/api/admin/projects/${encodeURIComponent(projectId)}/media/${encodeURIComponent(m.id)}`,
+            { method: 'DELETE' }
+          );
+          if (!dr.ok) {
+            const dd = (await dr.json().catch(() => null)) as { error?: string } | null;
+            showMsg('error', dd?.error || 'Failed to delete photo.');
+          }
+          await refreshMediaList(projectId);
+          loadProjects();
+        });
+        actions.appendChild(del);
+      }
+
+      body.append(badges, alt, actions);
+      card.append(img, body);
+      imgExisting.appendChild(card);
+    }
+  }
+
+  function openPhotos(p: ProjectRow) {
+    activeMediaProjectId = p.id;
+    imgTitle.textContent = `Photos — ${p.title}`;
+    imgForm.reset();
+    (imgForm.elements.namedItem('project_id') as HTMLInputElement).value = p.id;
+    resetReplaceMode();
+    refreshMediaList(p.id);
     imgDialog.showModal();
   }
 
   async function loadProjects() {
-    try {
-      const res = await fetch('/api/admin/projects');
-      if (!res.ok) throw new Error();
-      const { items } = (await res.json()) as { items: ProjectRow[] };
-      tbody.replaceChildren();
-      if (items.length === 0) {
-        const tr = document.createElement('tr');
-        const td = document.createElement('td');
-        td.colSpan = 7;
-        td.className = 'empty-state';
-        td.textContent = 'No projects added yet. Click "Add project" to document a verified installation.';
-        tr.appendChild(td);
-        tbody.appendChild(tr);
-        return;
-      }
-
-      for (const p of items) {
-        const tr = document.createElement('tr');
-        const tdTitle = document.createElement('td');
-        const strong = document.createElement('strong');
-        strong.textContent = p.title;
-        tdTitle.appendChild(strong);
-
-        const tdLoc = document.createElement('td');
-        tdLoc.textContent = p.location;
-
-        const tdSys = document.createElement('td');
-        tdSys.textContent = p.system_type;
-
-        const tdKw = document.createElement('td');
-        tdKw.className = 'tabular';
-        tdKw.textContent = p.capacity_kw !== null ? `${p.capacity_kw} kW` : '—';
-
-        const tdPhotos = document.createElement('td');
-        const photoBtn = document.createElement('button');
-        photoBtn.type = 'button';
-        photoBtn.className = 'btn btn--outline btn--sm';
-        photoBtn.textContent = `${p.media.length} photo${p.media.length === 1 ? '' : 's'}`;
-        photoBtn.addEventListener('click', () => openPhotos(p));
-        tdPhotos.appendChild(photoBtn);
-
-        const tdStatus = document.createElement('td');
-        const badge = document.createElement('span');
-        badge.className = p.status === 'published' ? 'badge badge--success' : 'badge badge--amber';
-        badge.textContent = p.status;
-        tdStatus.appendChild(badge);
-
-        const tdAct = document.createElement('td');
-        const wrap = document.createElement('div');
-        wrap.className = 'row-actions';
-
-        const editBtn = document.createElement('button');
-        editBtn.type = 'button';
-        editBtn.className = 'btn btn--outline btn--sm';
-        editBtn.textContent = 'Edit';
-        editBtn.addEventListener('click', () => openForm(p));
-
-        const toggleBtn = document.createElement('button');
-        toggleBtn.type = 'button';
-        toggleBtn.className = 'btn btn--outline btn--sm';
-        toggleBtn.textContent = p.status === 'published' ? 'Unpublish' : 'Publish';
-        toggleBtn.addEventListener('click', async () => {
-          toggleBtn.disabled = true;
-          try {
-            const nextStatus = p.status === 'published' ? 'draft' : 'published';
-            const r = await fetch('/api/admin/projects', {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ id: p.id, status: nextStatus }),
-            });
-            if (r.ok) {
-              showMsg('success', `Project marked as ${nextStatus}.`);
-              await loadProjects();
-            } else showMsg('error', 'Failed to update project status.');
-          } catch {
-            showMsg('error', 'Network error while updating project status.');
-          } finally {
-            toggleBtn.disabled = false;
-          }
-        });
-
-        wrap.append(editBtn, toggleBtn);
-        if (isOwner) {
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'btn btn--outline btn--sm';
-          delBtn.style.color = '#8b2620';
-          delBtn.textContent = 'Delete';
-          delBtn.addEventListener('click', () => {
-            pendingDeleteId = p.id;
-            delText.textContent = `Delete project "${p.title}" permanently?`;
-            delDialog.showModal();
-          });
-          wrap.appendChild(delBtn);
-        }
-        tdAct.appendChild(wrap);
-        tr.append(tdTitle, tdLoc, tdSys, tdKw, tdPhotos, tdStatus, tdAct);
-        tbody.appendChild(tr);
-      }
-    } catch {
-      tbody.replaceChildren();
+    const qs = new URLSearchParams({
+      page: String(page),
+      pageSize: '20',
+      category: catFilter.value,
+      project_status: lifeFilter.value,
+      status: pubFilter.value,
+      sort: sortSelect.value,
+      q: searchInput.value.trim(),
+    });
+    const res = await fetch(`/api/admin/projects?${qs}`);
+    tbody.replaceChildren();
+    if (!res.ok) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.colSpan = 7;
@@ -375,43 +529,201 @@ const isOwner = Astro.locals.admin?.role === 'owner';
       td.textContent = 'Failed to load projects.';
       tr.appendChild(td);
       tbody.appendChild(tr);
+      return;
+    }
+
+    const data = (await res.json()) as {
+      items: ProjectRow[];
+      total: number;
+      page: number;
+      totalPages: number;
+      metrics: Record<string, number> | null;
+    };
+    updateMetrics(data.metrics);
+    totalPages = data.totalPages || 1;
+    summaryEl.textContent = `${data.total} project${data.total === 1 ? '' : 's'} · Page ${data.page} of ${totalPages}`;
+    prevBtn.disabled = data.page <= 1;
+    nextBtn.disabled = data.page >= totalPages;
+
+    if (data.items.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.className = 'empty-state';
+      td.textContent = 'No projects match the current filters.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for (const p of data.items) {
+      const tr = document.createElement('tr');
+
+      const tdTitle = document.createElement('td');
+      const st = document.createElement('strong');
+      st.textContent = p.title;
+      const meta = document.createElement('div');
+      meta.className = 'field-hint';
+      meta.textContent = `${p.system_type}${p.is_featured ? ' · Featured' : ''}`;
+      tdTitle.append(st, meta);
+
+      const tdCat = document.createElement('td');
+      tdCat.textContent = p.project_category;
+
+      const tdLoc = document.createElement('td');
+      tdLoc.textContent = p.location;
+
+      const tdKw = document.createElement('td');
+      tdKw.className = 'tabular';
+      tdKw.textContent = p.capacity_kw !== null ? `${p.capacity_kw} kW` : '—';
+
+      const tdPhotos = document.createElement('td');
+      const pBtn = document.createElement('button');
+      pBtn.type = 'button';
+      pBtn.className = 'btn btn--outline btn--sm';
+      pBtn.textContent = `${p.media.length} photo${p.media.length === 1 ? '' : 's'}`;
+      pBtn.addEventListener('click', () => openPhotos(p));
+      tdPhotos.appendChild(pBtn);
+
+      const tdStat = document.createElement('td');
+      const b = document.createElement('span');
+      b.className =
+        p.status === 'published'
+          ? 'badge badge--success'
+          : p.project_status === 'archived'
+            ? 'badge'
+            : 'badge badge--amber';
+      b.textContent = p.status === 'published' ? 'Published' : p.project_status;
+      tdStat.appendChild(b);
+
+      const tdAct = document.createElement('td');
+      const wrap = document.createElement('div');
+      wrap.className = 'row-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn--outline btn--sm';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', () => openForm(p));
+
+      const pubBtn = document.createElement('button');
+      pubBtn.type = 'button';
+      pubBtn.className = 'btn btn--navy btn--sm';
+      pubBtn.textContent = p.status === 'published' ? 'Unpublish' : 'Publish';
+      pubBtn.addEventListener('click', async () => {
+        const pr = await fetch(`/api/admin/projects/${encodeURIComponent(p.id)}/publish`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ publish: p.status !== 'published' }),
+        });
+        const pd = (await pr.json().catch(() => null)) as { error?: string } | null;
+        if (!pr.ok) showMsg('error', pd?.error || 'Publish action failed.');
+        else {
+          showMsg('success', p.status === 'published' ? 'Project unpublished.' : 'Project published.');
+          loadProjects();
+        }
+      });
+
+      const archBtn = document.createElement('button');
+      archBtn.type = 'button';
+      archBtn.className = 'btn btn--outline btn--sm';
+      archBtn.textContent = 'Archive';
+      archBtn.disabled = p.project_status === 'archived';
+      archBtn.addEventListener('click', async () => {
+        const ar = await fetch(`/api/admin/projects/${encodeURIComponent(p.id)}/archive`, {
+          method: 'POST',
+        });
+        if (ar.ok) {
+          showMsg('success', `Archived "${p.title}".`);
+          loadProjects();
+        } else showMsg('error', 'Failed to archive project.');
+      });
+
+      wrap.append(editBtn, pubBtn, archBtn);
+      if (isOwner) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn--outline btn--sm';
+        delBtn.style.color = '#8b2620';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', async () => {
+          if (!window.confirm(`Delete "${p.title}"? (Blocked if photos exist — archive instead.)`)) return;
+          const dr = await fetch(`/api/admin/projects/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
+          const dd = (await dr.json().catch(() => null)) as { error?: string } | null;
+          if (!dr.ok) showMsg('error', dd?.error || 'Delete failed.');
+          else {
+            showMsg('success', 'Project deleted.');
+            loadProjects();
+          }
+        });
+        wrap.appendChild(delBtn);
+      }
+
+      tdAct.appendChild(wrap);
+      tr.append(tdTitle, tdCat, tdLoc, tdKw, tdPhotos, tdStat, tdAct);
+      tbody.appendChild(tr);
     }
   }
 
+  document.getElementById('prj-add-btn')?.addEventListener('click', () => openForm());
+  document.getElementById('prj-cancel')?.addEventListener('click', () => dialog.close());
+  document.getElementById('prj-img-close')?.addEventListener('click', () => imgDialog.close());
+  cancelRepBtn.addEventListener('click', resetReplaceMode);
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    saveBtn.disabled = true;
     const fd = new FormData(form);
+    let techObj: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(String(fd.get('technical_details') || '{}').trim() || '{}');
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+      techObj = parsed as Record<string, unknown>;
+    } catch {
+      showMsg('error', 'Technical details must be a valid JSON object.');
+      return;
+    }
+
     const id = String(fd.get('id') || '').trim();
+    const publishNow = (form.elements.namedItem('publish_now') as HTMLInputElement).checked;
     const payload: Record<string, unknown> = {
       title: String(fd.get('title') || '').trim(),
-      location: String(fd.get('location') || '').trim(),
+      project_category: String(fd.get('project_category') || 'residential'),
       system_type: String(fd.get('system_type') || 'on-grid'),
-      status: String(fd.get('status') || 'draft'),
+      location: String(fd.get('location') || '').trim(),
+      city: String(fd.get('city') || '').trim(),
+      state: String(fd.get('state') || 'Uttar Pradesh').trim(),
       capacity_kw: String(fd.get('capacity_kw') || '').trim() || null,
+      project_date: String(fd.get('project_date') || '').trim() || null,
       completion_date: String(fd.get('completion_date') || '').trim() || null,
-      description: String(fd.get('description') || '').trim(),
+      project_status: String(fd.get('project_status') || 'draft'),
+      status: publishNow ? 'published' : 'draft',
       display_order: Number(fd.get('display_order') || 0),
+      short_description: String(fd.get('short_description') || '').trim(),
+      description: String(fd.get('description') || '').trim(),
+      technical_details: techObj,
       is_featured: (form.elements.namedItem('is_featured') as HTMLInputElement).checked,
     };
-    if (id) payload.id = id;
+    const slug = String(fd.get('slug') || '').trim();
+    if (slug) payload.slug = slug;
 
+    saveBtn.disabled = true;
     try {
-      const res = await fetch('/api/admin/projects', {
-        method: id ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      const res = await fetch(
+        id ? `/api/admin/projects/${encodeURIComponent(id)}` : '/api/admin/projects',
+        {
+          method: id ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
-        showMsg('error', data?.error || 'Could not save project.');
+        showMsg('error', data?.error || 'Failed to save project.');
         return;
       }
       dialog.close();
       showMsg('success', id ? 'Project updated.' : 'Project saved.');
-      await loadProjects();
-    } catch {
-      showMsg('error', 'Network error while saving project.');
+      loadProjects();
     } finally {
       saveBtn.disabled = false;
     }
@@ -419,54 +731,85 @@ const isOwner = Astro.locals.admin?.role === 'owner';
 
   imgForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    imgSubmit.disabled = true;
+    const fileInput = document.getElementById('prj-img-file') as HTMLInputElement;
+    const files = Array.from(fileInput.files || []);
+    if (files.length === 0 || !activeMediaProjectId) return;
+
+    const altText = (imgForm.elements.namedItem('alt_text') as HTMLInputElement).value.trim();
+    const caption = (imgForm.elements.namedItem('caption') as HTMLInputElement).value.trim();
+    const imageCategory = (imgForm.elements.namedItem('image_category') as HTMLSelectElement).value;
+    const pairKey = (imgForm.elements.namedItem('pair_key') as HTMLInputElement).value.trim();
+    const replaceId = (imgForm.elements.namedItem('replace_media_id') as HTMLInputElement).value.trim();
+    const isPrimary = (imgForm.elements.namedItem('is_primary') as HTMLInputElement).checked;
+
+    const imgSubmitBtn = document.getElementById('prj-img-submit') as HTMLButtonElement | null;
+    const filesToUpload = replaceId ? files.slice(0, 1) : files;
+    if (imgSubmitBtn) imgSubmitBtn.disabled = true;
     try {
-      const fd = new FormData(imgForm);
-      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
-      const data = (await res.json().catch(() => null)) as { error?: string } | null;
-      if (!res.ok) {
-        showMsg('error', data?.error || 'Upload failed.');
-        return;
+      for (let i = 0; i < filesToUpload.length; i++) {
+        const fd = new FormData();
+        fd.set('file', filesToUpload[i]);
+        fd.set('alt_text', filesToUpload.length > 1 ? `${altText} (${i + 1})` : altText);
+        fd.set('caption', caption);
+        fd.set('image_category', imageCategory);
+        if (pairKey) fd.set('pair_key', pairKey);
+        if (replaceId) fd.set('replace_media_id', replaceId);
+        fd.set('is_primary', isPrimary && i === 0 ? 'true' : 'false');
+
+        const r = await fetch(`/api/admin/projects/${encodeURIComponent(activeMediaProjectId)}/media`, {
+          method: 'POST',
+          body: fd,
+        });
+        if (!r.ok) {
+          const d = (await r.json().catch(() => null)) as { error?: string } | null;
+          showMsg('error', d?.error || `Upload failed on file ${filesToUpload[i].name}.`);
+          return;
+        }
       }
+
       imgForm.reset();
-      imgDialog.close();
-      showMsg('success', 'Photo uploaded and optimized as WebP.');
-      await loadProjects();
-    } catch {
-      showMsg('error', 'Network error while uploading photo.');
+      resetReplaceMode();
+      showMsg('success', `Uploaded ${filesToUpload.length} photograph(s) to project-media.`);
+      await refreshMediaList(activeMediaProjectId);
+      loadProjects();
     } finally {
-      imgSubmit.disabled = false;
+      if (imgSubmitBtn) imgSubmitBtn.disabled = false;
     }
   });
 
-  addBtn.addEventListener('click', () => openForm());
-  cancelBtn.addEventListener('click', () => dialog.close());
-  imgClose.addEventListener('click', () => imgDialog.close());
-  delCancel.addEventListener('click', () => {
-    pendingDeleteId = null;
-    delDialog.close();
+  searchInput.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      page = 1;
+      loadProjects();
+    }, 280);
   });
-  delConfirm.addEventListener('click', async () => {
-    if (!pendingDeleteId) return;
-    delConfirm.disabled = true;
-    try {
-      const res = await fetch(`/api/admin/projects?id=${encodeURIComponent(pendingDeleteId)}`, {
-        method: 'DELETE',
-      });
-      delDialog.close();
-      if (res.ok) {
-        showMsg('success', 'Project deleted.');
-        await loadProjects();
-      } else {
-        const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        showMsg('error', data?.error || 'Failed to delete project.');
-      }
-    } catch {
-      delDialog.close();
-      showMsg('error', 'Network error while deleting project.');
-    } finally {
-      pendingDeleteId = null;
-      delConfirm.disabled = false;
+  catFilter.addEventListener('change', () => {
+    page = 1;
+    loadProjects();
+  });
+  lifeFilter.addEventListener('change', () => {
+    page = 1;
+    loadProjects();
+  });
+  pubFilter.addEventListener('change', () => {
+    page = 1;
+    loadProjects();
+  });
+  sortSelect.addEventListener('change', () => {
+    page = 1;
+    loadProjects();
+  });
+  prevBtn.addEventListener('click', () => {
+    if (page > 1) {
+      page -= 1;
+      loadProjects();
+    }
+  });
+  nextBtn.addEventListener('click', () => {
+    if (page < totalPages) {
+      page += 1;
+      loadProjects();
     }
   });
 
