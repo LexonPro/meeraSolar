@@ -13,6 +13,7 @@ const navLinks = [
   { href: '/', label: 'Home' },
   { href: '/about', label: 'About' },
   { href: '/services', label: 'Services' },
+  { href: '/products', label: 'Products' },
   { href: '/projects', label: 'Projects' },
   { href: '/contact', label: 'Contact' },
 ];
@@ -55,8 +56,8 @@ function isActive(href: string): boolean {
           </li>
         ))}
       </ul>
-      <a href="/contact#enquiry-form" class="btn btn--primary btn--sm desktop-nav__cta">
-        Get site survey
+      <a href="/quote" class="btn btn--primary btn--sm desktop-nav__cta">
+        Get quote
       </a>
     </nav>
 
@@ -89,7 +90,10 @@ function isActive(href: string): boolean {
         ))}
       </ul>
       <div class="mobile-nav__actions">
-        <a href="/contact#enquiry-form" class="btn btn--primary mobile-nav__cta">
+        <a href="/quote" class="btn btn--primary mobile-nav__cta">
+          Build instant quotation
+        </a>
+        <a href="/contact#enquiry-form" class="btn btn--outline mobile-nav__cta">
           Get free site survey
         </a>
         <a href={`tel:${business.phoneHref}`} class="btn btn--outline mobile-nav__cta tabular">
@@ -195,7 +199,7 @@ function isActive(href: string): boolean {
   .desktop-nav {
     display: none;
     align-items: center;
-    gap: 1.5rem;
+    gap: 1.15rem;
   }
 
   .desktop-nav__list {
@@ -204,7 +208,7 @@ function isActive(href: string): boolean {
     padding: 0;
     display: flex;
     align-items: center;
-    gap: 1.5rem;
+    gap: 1.15rem;
   }
 
   .desktop-nav__link {

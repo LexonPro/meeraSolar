@@ -129,4 +129,43 @@ describe('Security & RLS schema static checks', () => {
     expect(Array.isArray(result.present)).toBe(true);
     expect(typeof result.ready).toBe('boolean');
   });
+
+  it('enables RLS on all Feature 1 tables, isolates private quotation PDFs, and omits cost/stock columns', () => {
+    const sql03 = fs.readFileSync(
+      path.join(ROOT, 'supabase/migrations/0003_quotations_catalog.sql'),
+      'utf8'
+    );
+    const sql04 = fs.readFileSync(
+      path.join(ROOT, 'supabase/migrations/0004_storage_buckets.sql'),
+      'utf8'
+    );
+    const newTables = [
+      'product_categories',
+      'products',
+      'product_images',
+      'product_price_history',
+      'product_compatibility_rules',
+      'product_compatibility_rule_products',
+      'quotation_pricing_configs',
+      'quotation_sequences',
+      'quotations',
+      'quotation_items',
+      'quotation_audit_logs',
+    ];
+    for (const table of newTables) {
+      expect(sql03).toContain(`alter table public.${table} enable row level security;`);
+    }
+    // Business decision invariants: NO cost/margin or warehouse stock columns
+    expect(sql03).not.toMatch(/\b(purchase_cost|supplier_cost|profit_margin|stock_quantity)\b/i);
+    // Quotation PII tables must never grant anon access
+    expect(sql03).not.toMatch(/on public\.quotations[\s\S]{0,120}to anon/i);
+    expect(sql03).not.toMatch(/on public\.quotation_items[\s\S]{0,120}to anon/i);
+    // Atomic sequence & creation RPCs restricted to service_role
+    expect(sql03).toContain('grant execute on function public.generate_quotation_number(text) to service_role;');
+    expect(sql03).toContain('grant execute on function public.create_quotation_atomic(jsonb, jsonb, jsonb) to service_role;');
+    // Dedicated storage buckets; quotation-pdfs is strictly private (false)
+    expect(sql04).toContain("'product-images'");
+    expect(sql04).toMatch(/'quotation-pdfs',\s*'quotation-pdfs',\s*false/);
+    expect(sql04).not.toContain('project-media\',\n  \'project-media\'');
+  });
 });

@@ -25,6 +25,21 @@ import {
 } from '../src/pages/api/admin/media/index';
 import { POST as updatePwPost } from '../src/pages/api/auth/update-password';
 import { POST as loginPost } from '../src/pages/api/auth/login';
+import { GET as adminProdCatsGet, POST as adminProdCatsPost } from '../src/pages/api/admin/product-categories/index';
+import { PATCH as adminProdCatPatch, DELETE as adminProdCatDelete } from '../src/pages/api/admin/product-categories/[id]';
+import { GET as adminProdsGet, POST as adminProdsPost } from '../src/pages/api/admin/products/index';
+import { GET as adminProdGet, PATCH as adminProdPatch, DELETE as adminProdDelete } from '../src/pages/api/admin/products/[id]';
+import { POST as adminProdImgPost, DELETE as adminProdImgDelete } from '../src/pages/api/admin/products/[id]/images';
+import { POST as adminProdPricePost } from '../src/pages/api/admin/products/[id]/price';
+import { GET as adminCompatGet, DELETE as adminCompatDelete } from '../src/pages/api/admin/compatibility-rules/index';
+import { GET as adminQuoteCfgGet, POST as adminQuoteCfgPost } from '../src/pages/api/admin/quotation-config/index';
+import { GET as adminQuotesGet } from '../src/pages/api/admin/quotations/index';
+import { GET as adminQuoteGet, PATCH as adminQuotePatch, DELETE as adminQuoteDelete } from '../src/pages/api/admin/quotations/[id]';
+import { GET as adminQuotePdfGet } from '../src/pages/api/admin/quotations/[id]/pdf';
+import { GET as adminQuoteExportGet } from '../src/pages/api/admin/quotations/export';
+import { POST as publicQuotePost } from '../src/pages/api/quotations/index';
+import { POST as publicQuoteValidatePost } from '../src/pages/api/quotations/validate';
+import { GET as publicQuotePdfGet } from '../src/pages/api/quotations/pdf';
 
 const makeJsonReq = (url: string, method: string, body: unknown, ip = '203.0.113.10') =>
   new Request(url, {
@@ -46,7 +61,7 @@ describe('SEO endpoint outputs', () => {
     expect(text).toContain('Sitemap: https://meera-solar.vercel.app/sitemap.xml');
   });
 
-  it('sitemap.xml contains strictly the 5 canonical pages (zero doorway URLs)', async () => {
+  it('sitemap.xml contains strictly the 7 canonical pages (zero doorway URLs)', async () => {
     const res = await sitemapGet({} as never);
     expect(res.status).toBe(200);
     const xml = await res.text();
@@ -55,6 +70,8 @@ describe('SEO endpoint outputs', () => {
       'https://meera-solar.vercel.app/',
       'https://meera-solar.vercel.app/about',
       'https://meera-solar.vercel.app/services',
+      'https://meera-solar.vercel.app/products',
+      'https://meera-solar.vercel.app/quote',
       'https://meera-solar.vercel.app/projects',
       'https://meera-solar.vercel.app/contact',
     ]);
@@ -236,5 +253,113 @@ describe('Admin APIs reject unauthenticated requests (defense-in-depth)', () => 
       }),
     } as never);
     expect([400, 503]).toContain(uncfgLoginRes.status);
+  });
+});
+
+describe('Feature 1 Product & Quotation API security checks', () => {
+  const unauthLocals = { admin: null };
+  const editorLocals = {
+    admin: {
+      userId: '00000000-0000-4000-8000-000000000001',
+      email: 'editor@example.com',
+      fullName: 'Editor Admin',
+      role: 'admin' as const,
+    },
+  };
+  const req = new Request('https://meera-solar.vercel.app/api/admin/products');
+  const params = { id: '00000000-0000-4000-8000-000000000002' };
+
+  it('returns 401 on all new admin product/quotation APIs when unauthenticated', async () => {
+    const calls = [
+      adminProdCatsGet({ locals: unauthLocals, request: req } as never),
+      adminProdCatsPost({ locals: unauthLocals, request: req } as never),
+      adminProdCatPatch({ locals: unauthLocals, request: req, params } as never),
+      adminProdCatDelete({ locals: unauthLocals, request: req, params } as never),
+      adminProdsGet({ locals: unauthLocals, request: req, url: new URL(req.url) } as never),
+      adminProdsPost({ locals: unauthLocals, request: req } as never),
+      adminProdGet({ locals: unauthLocals, request: req, params } as never),
+      adminProdPatch({ locals: unauthLocals, request: req, params } as never),
+      adminProdDelete({ locals: unauthLocals, request: req, params } as never),
+      adminProdImgPost({ locals: unauthLocals, request: req, params } as never),
+      adminProdImgDelete({ locals: unauthLocals, request: req, url: new URL(req.url), params } as never),
+      adminProdPricePost({ locals: unauthLocals, request: req, params } as never),
+      adminCompatGet({ locals: unauthLocals, request: req } as never),
+      adminCompatDelete({ locals: unauthLocals, request: req, url: new URL(req.url) } as never),
+      adminQuoteCfgGet({ locals: unauthLocals, request: req } as never),
+      adminQuoteCfgPost({ locals: unauthLocals, request: req } as never),
+      adminQuotesGet({ locals: unauthLocals, request: req, url: new URL(req.url) } as never),
+      adminQuoteGet({ locals: unauthLocals, request: req, params } as never),
+      adminQuotePatch({ locals: unauthLocals, request: req, params } as never),
+      adminQuoteDelete({ locals: unauthLocals, request: req, params } as never),
+      adminQuotePdfGet({ locals: unauthLocals, request: req, url: new URL(req.url), params } as never),
+      adminQuoteExportGet({ locals: unauthLocals, request: req, url: new URL(req.url) } as never),
+    ];
+    for (const res of await Promise.all(calls)) {
+      expect(res.status).toBe(401);
+    }
+  });
+
+  it('returns 403 for editor role on owner-only catalog/quotation mutations', async () => {
+    const ownerCalls = [
+      adminProdCatDelete({ locals: editorLocals, request: req, params } as never),
+      adminProdDelete({ locals: editorLocals, request: req, params } as never),
+      adminCompatDelete({ locals: editorLocals, request: req, url: new URL(req.url) } as never),
+      adminQuoteCfgPost({ locals: editorLocals, request: req } as never),
+      adminQuoteDelete({ locals: editorLocals, request: req, params } as never),
+    ];
+    for (const res of await Promise.all(ownerCalls)) {
+      expect(res.status).toBe(403);
+    }
+  });
+
+  it('rejects public quotation validation/submission abuse and missing PDF tokens', async () => {
+    const badValidate = await publicQuoteValidatePost({
+      request: makeJsonReq('http://localhost/api/quotations/validate', 'POST', { items: [] }, '203.0.113.50'),
+    } as never);
+    expect(badValidate.status).toBe(400);
+
+    const botSubmit = await publicQuotePost({
+      request: makeJsonReq(
+        'http://localhost/api/quotations',
+        'POST',
+        {
+          customer_name: 'Bot',
+          customer_phone: '9876543210',
+          customer_address: 'Some street 123',
+          customer_city: 'Jaunpur',
+          customer_state: 'Uttar Pradesh',
+          customer_pincode: '222001',
+          items: [{ product_id: '00000000-0000-4000-8000-000000000009', quantity: 1 }],
+          botcheck: 'spam',
+        },
+        '203.0.113.51'
+      ),
+    } as never);
+    expect(botSubmit.status).toBe(400);
+
+    const uncfgSubmit = await publicQuotePost({
+      request: makeJsonReq(
+        'http://localhost/api/quotations',
+        'POST',
+        {
+          customer_name: 'Legit User',
+          customer_phone: '9876543210',
+          customer_address: 'Near Shahganj Road',
+          customer_city: 'Jaunpur',
+          customer_state: 'Uttar Pradesh',
+          customer_pincode: '222001',
+          items: [{ product_id: '00000000-0000-4000-8000-000000000009', quantity: 2 }],
+          form_started_at: Date.now() - 10_000,
+        },
+        '203.0.113.52'
+      ),
+    } as never);
+    expect(uncfgSubmit.status).toBe(503);
+
+    const missingTokenPdf = await publicQuotePdfGet({
+      url: new URL('http://localhost/api/quotations/pdf?number=MS-QTN-2027-000001'),
+      request: new Request('http://localhost/api/quotations/pdf?number=MS-QTN-2027-000001'),
+    } as never);
+    expect(missingTokenPdf.status).toBe(401);
   });
 });

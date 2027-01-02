@@ -1,0 +1,432 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+import { hydrateProductRow } from '../../lib/catalog-data';
+import { applyPublicCacheHeaders, getSiteSettings } from '../../lib/content';
+import { formatInr } from '../../lib/quotation-calc';
+import { buildBreadcrumbJsonLd, buildLocalBusinessJsonLd } from '../../lib/seo';
+import { createSupabasePublicClient } from '../../lib/supabase';
+import { slugSchema } from '../../lib/validation';
+
+applyPublicCacheHeaders(Astro.response.headers);
+const { settings } = await getSiteSettings();
+const slugCheck = slugSchema.safeParse(Astro.params.slug);
+const supabase = createSupabasePublicClient();
+
+let product = null;
+if (slugCheck.success && supabase) {
+  const { data } = await supabase
+    .from('products')
+    .select(
+      'id, category_id, name, slug, sku, brand, model_number, short_description, description, specifications, selling_price, currency, unit, allows_decimal_qty, min_quantity, max_quantity, availability_status, is_active, warranty_information, display_order, product_categories!inner(id, name, slug, storage_folder, is_active), product_images(id, product_id, storage_path, original_filename, mime_type, file_size, width, height, is_primary, display_order, alt_text, created_at)'
+    )
+    .eq('slug', slugCheck.data)
+    .eq('is_active', true)
+    .eq('product_categories.is_active', true)
+    .maybeSingle();
+
+  if (data) {
+    product = hydrateProductRow(data as unknown as Record<string, unknown>, supabase);
+  }
+}
+
+if (!product) {
+  Astro.response.status = 404;
+}
+
+const jsonLd = product
+  ? [
+      buildLocalBusinessJsonLd(settings.business, settings.social),
+      buildBreadcrumbJsonLd([
+        { name: 'Home', path: '/' },
+        { name: 'Products', path: '/products' },
+        { name: product.name, path: `/products/${product.slug}` },
+      ]),
+    ]
+  : [];
+
+const primaryImg = product ? product.images[0] : null;
+const specEntries = product
+  ? Object.entries(product.specifications || {}).filter(
+      ([, v]) => v !== null && v !== undefined && String(v).trim() !== ''
+    )
+  : [];
+---
+
+<MainLayout
+  title={product ? `${product.name} | ${settings.business.name}` : `Product Not Found | ${settings.business.name}`}
+  description={product?.short_description || 'Product details and technical specifications for solar quotation.'}
+  settings={settings}
+  canonicalPath={product ? `/products/${product.slug}` : '/products'}
+  jsonLd={jsonLd}
+>
+  {!product ? (
+    <section class="section">
+      <div class="container" style="max-width: 38rem; padding-block: 3rem;">
+        <span class="badge badge--amber">404 Not Found</span>
+        <h1 style="margin-top: 1rem;">Product not found</h1>
+        <p class="lead">This product may have been deactivated or the link may be outdated.</p>
+        <div style="margin-top: 1.5rem; display: flex; gap: 0.75rem; flex-wrap: wrap;">
+          <a href="/products" class="btn btn--primary">Browse catalogue</a>
+          <a href="/quote" class="btn btn--outline">Open quotation builder</a>
+        </div>
+      </div>
+    </section>
+  ) : (
+    <>
+      <section class="page-hero">
+        <div class="container">
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="/">Home</a>
+            <span aria-hidden="true">/</span>
+            <a href="/products">Products</a>
+            {product.category && (
+              <>
+                <span aria-hidden="true">/</span>
+                <a href={`/products?category=${encodeURIComponent(product.category.slug)}`}>
+                  {product.category.name}
+                </a>
+              </>
+            )}
+          </nav>
+          <h1>{product.name}</h1>
+          <p class="lead">
+            {[product.brand, product.model_number ? `Model ${product.model_number}` : '', `SKU ${product.sku}`]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container pd-grid">
+          <!-- Gallery -->
+          <div class="pd-gallery">
+            <div class="pd-gallery__main">
+              {primaryImg && primaryImg.public_url ? (
+                <img
+                  id="pd-main-img"
+                  src={primaryImg.public_url}
+                  alt={primaryImg.alt_text || product.name}
+                />
+              ) : (
+                <div class="pd-gallery__empty">No photograph uploaded yet</div>
+              )}
+            </div>
+            {product.images.length > 1 && (
+              <div class="pd-thumbs" role="group" aria-label="Product photographs">
+                {product.images.map((img, idx) => (
+                  <button
+                    type="button"
+                    class:list={['pd-thumb', { 'is-active': idx === 0 }]}
+                    data-thumb-src={img.public_url}
+                    data-thumb-alt={img.alt_text || product.name}
+                  >
+                    <img src={img.public_url} alt="" loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <!-- Purchase/Quote Panel -->
+          <div class="pd-info">
+            <div class="pd-badges">
+              {product.category && <span class="badge badge--navy">{product.category.name}</span>}
+              <span
+                class:list={[
+                  'badge',
+                  product.availability_status === 'available' ? 'badge--success' : 'badge--error',
+                ]}
+              >
+                {product.availability_status === 'available' ? 'Available' : 'Unavailable'}
+              </span>
+            </div>
+
+            <div class="pd-price tabular">
+              {formatInr(product.selling_price)}
+              <span>per {product.unit}</span>
+            </div>
+
+            {product.short_description && (
+              <p class="pd-short">{product.short_description}</p>
+            )}
+
+            <div class="pd-actions" data-product-id={product.id} data-min={product.min_quantity} data-max={product.max_quantity ?? ''} data-decimal={product.allows_decimal_qty ? 'true' : 'false'}>
+              {product.availability_status === 'available' ? (
+                <>
+                  <div class="field" style="max-width: 150px;">
+                    <label for="pd-qty">Quantity ({product.unit})</label>
+                    <input
+                      id="pd-qty"
+                      type="number"
+                      min={product.min_quantity}
+                      max={product.max_quantity ?? undefined}
+                      step={product.allows_decimal_qty ? '0.001' : '1'}
+                      value={product.min_quantity}
+                    />
+                  </div>
+                  <div class="pd-btns">
+                    <button type="button" class="btn btn--primary" id="pd-add-btn">
+                      Add to quotation
+                    </button>
+                    <a href="/quote" class="btn btn--outline">Open quotation builder</a>
+                  </div>
+                  <div id="pd-feedback" class="alert alert--success" hidden role="status"></div>
+                </>
+              ) : (
+                <div class="alert alert--warn">
+                  This product is currently marked <strong>Unavailable</strong> and cannot be added to
+                  new quotations. Contact us for equivalent alternatives.
+                </div>
+              )}
+            </div>
+
+            {product.warranty_information && (
+              <div class="pd-box">
+                <h2>Warranty Information</h2>
+                <p>{product.warranty_information}</p>
+              </div>
+            )}
+
+            {product.description && (
+              <div class="pd-box">
+                <h2>Description</h2>
+                <p style="white-space: pre-wrap;">{product.description}</p>
+              </div>
+            )}
+
+            {specEntries.length > 0 && (
+              <div class="pd-box">
+                <h2>Technical Specifications</h2>
+                <dl class="pd-specs">
+                  {specEntries.map(([k, v]) => (
+                    <div>
+                      <dt>{k.replace(/_/g, ' ')}</dt>
+                      <dd class="tabular">{String(v)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    </>
+  )}
+</MainLayout>
+
+<script>
+  const mainImg = document.getElementById('pd-main-img') as HTMLImageElement | null;
+  document.querySelectorAll<HTMLButtonElement>('[data-thumb-src]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!mainImg) return;
+      mainImg.src = btn.dataset.thumbSrc || '';
+      mainImg.alt = btn.dataset.thumbAlt || '';
+      document.querySelectorAll('.pd-thumb').forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+    });
+  });
+
+  const actionWrap = document.querySelector<HTMLElement>('.pd-actions');
+  const addBtn = document.getElementById('pd-add-btn') as HTMLButtonElement | null;
+  const qtyInput = document.getElementById('pd-qty') as HTMLInputElement | null;
+  const feedback = document.getElementById('pd-feedback') as HTMLElement | null;
+
+  if (addBtn && actionWrap && qtyInput && feedback) {
+    addBtn.addEventListener('click', () => {
+      const productId = actionWrap.dataset.productId || '';
+      const min = Number(actionWrap.dataset.min || 1);
+      const maxRaw = actionWrap.dataset.max;
+      const max = maxRaw ? Number(maxRaw) : null;
+      const allowDecimal = actionWrap.dataset.decimal === 'true';
+      const qty = Number(qtyInput.value);
+
+      if (!Number.isFinite(qty) || qty <= 0 || qty < min || (max !== null && qty > max) || (!allowDecimal && !Number.isInteger(qty))) {
+        feedback.hidden = false;
+        feedback.className = 'alert alert--error';
+        feedback.textContent = allowDecimal
+          ? `Enter a valid quantity (min ${min}${max ? `, max ${max}` : ''}, up to 3 decimals).`
+          : `Enter a whole-number quantity (min ${min}${max ? `, max ${max}` : ''}).`;
+        return;
+      }
+
+      const CART_KEY = 'meera_quote_cart_v1';
+      let cart: Array<{ product_id: string; quantity: number }> = [];
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(CART_KEY) || '[]');
+        if (Array.isArray(parsed)) cart = parsed;
+      } catch {
+        cart = [];
+      }
+
+      const existing = cart.find((c) => c.product_id === productId);
+      if (existing) existing.quantity = Math.round((existing.quantity + qty) * 1000) / 1000;
+      else cart.push({ product_id: productId, quantity: Math.round(qty * 1000) / 1000 });
+
+      window.localStorage.setItem(CART_KEY, JSON.stringify(cart));
+      feedback.hidden = false;
+      feedback.className = 'alert alert--success';
+      feedback.textContent = 'Added to quotation cart. Open Quotation Builder to check compatibility and submit.';
+    });
+  }
+</script>
+
+<style>
+  .pd-grid {
+    display: grid;
+    gap: 2.5rem;
+    align-items: start;
+  }
+
+  @media (min-width: 960px) {
+    .pd-grid {
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 3rem;
+    }
+  }
+
+  .pd-gallery__main {
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--surface-warm);
+  }
+
+  .pd-gallery__main img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .pd-gallery__empty {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    color: var(--text-subtle);
+  }
+
+  .pd-thumbs {
+    margin-top: 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .pd-thumb {
+    width: 72px;
+    height: 72px;
+    padding: 0;
+    border-radius: var(--radius-md);
+    border: 2px solid var(--border);
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--surface);
+  }
+
+  .pd-thumb.is-active {
+    border-color: var(--amber);
+  }
+
+  .pd-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .pd-info {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .pd-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .pd-price {
+    font-size: 2rem;
+    font-weight: 800;
+    color: var(--navy);
+    line-height: 1.1;
+  }
+
+  .pd-price span {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-left: 0.4rem;
+  }
+
+  .pd-short {
+    font-size: 1rem;
+    color: var(--text-muted);
+    line-height: 1.65;
+  }
+
+  .pd-actions {
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    display: grid;
+    gap: 1rem;
+  }
+
+  .pd-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .pd-box {
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .pd-box h2 {
+    font-size: 1.05rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .pd-box p {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    line-height: 1.65;
+  }
+
+  .pd-specs {
+    margin: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .pd-specs div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.4rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.92rem;
+  }
+
+  .pd-specs div:last-child {
+    border-bottom: 0;
+  }
+
+  .pd-specs dt {
+    text-transform: capitalize;
+    color: var(--text-muted);
+  }
+
+  .pd-specs dd {
+    margin: 0;
+    font-weight: 700;
+    color: var(--navy);
+    text-align: right;
+  }
+</style>

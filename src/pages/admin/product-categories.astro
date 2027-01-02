@@ -1,0 +1,262 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+const isOwner = Astro.locals.admin?.role === 'owner';
+---
+
+<AdminLayout title="Product Categories">
+  <div id="cat-feedback" class="alert feedback-banner" hidden role="status"></div>
+
+  <div class="panel" data-is-owner={isOwner ? 'true' : 'false'}>
+    <div class="panel__header">
+      <h2>Manage Product Categories</h2>
+      <button type="button" class="btn btn--primary btn--sm" id="cat-add-btn">Add category</button>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Name</th>
+            <th>Slug</th>
+            <th>Storage Folder</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="cat-tbody">
+          <tr><td colspan="6" class="empty-state">Loading categories…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <dialog id="cat-dialog" class="admin-dialog" aria-labelledby="cat-dialog-title">
+    <form id="cat-form" method="dialog">
+      <div class="dialog__head">
+        <h3 id="cat-dialog-title">Add Category</h3>
+        <button type="button" class="btn btn--outline btn--sm" id="cat-cancel">Close</button>
+      </div>
+      <div class="dialog__body">
+        <input type="hidden" name="id" />
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cat-name">Category name *</label>
+            <input id="cat-name" name="name" type="text" required minlength="2" maxlength="100" />
+          </div>
+          <div class="field">
+            <label for="cat-order">Display order</label>
+            <input id="cat-order" name="display_order" type="number" min="0" max="10000" value="0" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cat-slug">Slug (optional)</label>
+            <input id="cat-slug" name="slug" type="text" placeholder="auto-from-name" />
+          </div>
+          <div class="field">
+            <label for="cat-folder">Storage subfolder (optional)</label>
+            <input id="cat-folder" name="storage_folder" type="text" placeholder="e.g. panels" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="cat-desc">Description</label>
+          <textarea id="cat-desc" name="description" maxlength="1000" style="min-height:76px;"></textarea>
+        </div>
+        <div class="check-row">
+          <label><input type="checkbox" name="is_active" checked /> Active (visible in catalogue)</label>
+        </div>
+      </div>
+      <div class="dialog__foot">
+        <button type="submit" class="btn btn--primary btn--sm" id="cat-save-btn">Save category</button>
+      </div>
+    </form>
+  </dialog>
+</AdminLayout>
+
+<script>
+  interface CategoryRow {
+    id: string;
+    name: string;
+    slug: string;
+    storage_folder: string;
+    description: string;
+    display_order: number;
+    is_active: boolean;
+  }
+
+  const tbody = document.getElementById('cat-tbody') as HTMLTableSectionElement;
+  const isOwner = document.querySelector<HTMLElement>('[data-is-owner]')?.dataset.isOwner === 'true';
+  const feedback = document.getElementById('cat-feedback') as HTMLElement;
+  const dialog = document.getElementById('cat-dialog') as HTMLDialogElement;
+  const dialogTitle = document.getElementById('cat-dialog-title') as HTMLElement;
+  const form = document.getElementById('cat-form') as HTMLFormElement;
+  const saveBtn = document.getElementById('cat-save-btn') as HTMLButtonElement;
+
+  function showMsg(type: 'success' | 'error', text: string) {
+    feedback.hidden = false;
+    feedback.className = `alert alert--${type} feedback-banner`;
+    feedback.textContent = text;
+  }
+
+  function openForm(item?: CategoryRow) {
+    form.reset();
+    dialogTitle.textContent = item ? 'Edit Category' : 'Add Category';
+    (form.elements.namedItem('id') as HTMLInputElement).value = item?.id || '';
+    (form.elements.namedItem('name') as HTMLInputElement).value = item?.name || '';
+    (form.elements.namedItem('slug') as HTMLInputElement).value = item?.slug || '';
+    (form.elements.namedItem('storage_folder') as HTMLInputElement).value = item?.storage_folder || '';
+    (form.elements.namedItem('description') as HTMLTextAreaElement).value = item?.description || '';
+    (form.elements.namedItem('display_order') as HTMLInputElement).value = String(item?.display_order ?? 0);
+    (form.elements.namedItem('is_active') as HTMLInputElement).checked = item ? item.is_active : true;
+    dialog.showModal();
+  }
+
+  async function loadCategories() {
+    const res = await fetch('/api/admin/product-categories');
+    tbody.replaceChildren();
+    if (!res.ok) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 6;
+      td.className = 'empty-state';
+      td.textContent = 'Failed to load categories. Verify 0003_quotations_catalog.sql is applied.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+    const { items } = (await res.json()) as { items: CategoryRow[] };
+    if (items.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 6;
+      td.className = 'empty-state';
+      td.textContent = 'No categories yet.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for (const c of items) {
+      const tr = document.createElement('tr');
+      const tdOrd = document.createElement('td');
+      tdOrd.className = 'tabular';
+      tdOrd.textContent = String(c.display_order);
+
+      const tdName = document.createElement('td');
+      const st = document.createElement('strong');
+      st.textContent = c.name;
+      tdName.appendChild(st);
+
+      const tdSlug = document.createElement('td');
+      tdSlug.textContent = c.slug;
+
+      const tdFolder = document.createElement('td');
+      tdFolder.textContent = c.storage_folder;
+
+      const tdStatus = document.createElement('td');
+      const badge = document.createElement('span');
+      badge.className = c.is_active ? 'badge badge--success' : 'badge badge--amber';
+      badge.textContent = c.is_active ? 'Active' : 'Inactive';
+      tdStatus.appendChild(badge);
+
+      const tdAct = document.createElement('td');
+      const wrap = document.createElement('div');
+      wrap.className = 'row-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn--outline btn--sm';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', () => openForm(c));
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'btn btn--outline btn--sm';
+      toggleBtn.textContent = c.is_active ? 'Deactivate' : 'Activate';
+      toggleBtn.addEventListener('click', async () => {
+        const r = await fetch(`/api/admin/product-categories/${encodeURIComponent(c.id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ is_active: !c.is_active }),
+        });
+        if (r.ok) {
+          showMsg('success', `Category "${c.name}" updated.`);
+          loadCategories();
+        } else {
+          const d = (await r.json().catch(() => null)) as { error?: string } | null;
+          showMsg('error', d?.error || 'Update failed.');
+        }
+      });
+
+      wrap.append(editBtn, toggleBtn);
+      if (isOwner) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn--outline btn--sm';
+        delBtn.style.color = '#8b2620';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', async () => {
+          if (!window.confirm(`Delete category "${c.name}"? (Blocked if products exist.)`)) return;
+          const r = await fetch(`/api/admin/product-categories/${encodeURIComponent(c.id)}`, {
+            method: 'DELETE',
+          });
+          const d = (await r.json().catch(() => null)) as { error?: string } | null;
+          if (r.ok) {
+            showMsg('success', `Deleted "${c.name}".`);
+            loadCategories();
+          } else {
+            showMsg('error', d?.error || 'Cannot delete category.');
+          }
+        });
+        wrap.appendChild(delBtn);
+      }
+
+      tdAct.appendChild(wrap);
+      tr.append(tdOrd, tdName, tdSlug, tdFolder, tdStatus, tdAct);
+      tbody.appendChild(tr);
+    }
+  }
+
+  document.getElementById('cat-add-btn')?.addEventListener('click', () => openForm());
+  document.getElementById('cat-cancel')?.addEventListener('click', () => dialog.close());
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    saveBtn.disabled = true;
+    const fd = new FormData(form);
+    const id = String(fd.get('id') || '').trim();
+    const payload: Record<string, unknown> = {
+      name: String(fd.get('name') || '').trim(),
+      description: String(fd.get('description') || '').trim(),
+      display_order: Number(fd.get('display_order') || 0),
+      is_active: (form.elements.namedItem('is_active') as HTMLInputElement).checked,
+    };
+    const slug = String(fd.get('slug') || '').trim();
+    const folder = String(fd.get('storage_folder') || '').trim();
+    if (slug) payload.slug = slug;
+    if (folder) payload.storage_folder = folder;
+
+    try {
+      const res = await fetch(
+        id ? `/api/admin/product-categories/${encodeURIComponent(id)}` : '/api/admin/product-categories',
+        {
+          method: id ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        showMsg('error', data?.error || 'Could not save category.');
+        return;
+      }
+      dialog.close();
+      showMsg('success', id ? 'Category updated.' : 'Category created.');
+      loadCategories();
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  loadCategories();
+</script>

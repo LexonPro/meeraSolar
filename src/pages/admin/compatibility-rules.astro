@@ -1,0 +1,283 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+const isOwner = Astro.locals.admin?.role === 'owner';
+---
+
+<AdminLayout title="Compatibility Rules">
+  <div id="cr-feedback" class="alert feedback-banner" hidden role="status"></div>
+
+  <div class="alert alert--info" style="margin-bottom: 1.25rem;">
+    <strong>Backend Validation Engine:</strong> Built-in electrical checks (panel/inverter Voc &amp; power,
+    battery voltage &amp; chemistry, phase matching, system type vs battery) always run when specs exist.
+    Missing required technical specs return <em>More information required</em> — never silently compatible.
+  </div>
+
+  <div class="panel" data-is-owner={isOwner ? 'true' : 'false'}>
+    <div class="panel__header">
+      <h2>Configured Compatibility Rules</h2>
+      <button type="button" class="btn btn--primary btn--sm" id="cr-add-btn">Add rule</button>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Rule Name</th>
+            <th>Type</th>
+            <th>Severity</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="cr-tbody">
+          <tr><td colspan="6" class="empty-state">Loading compatibility rules…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <dialog id="cr-dialog" class="admin-dialog" aria-labelledby="cr-dialog-title">
+    <form id="cr-form" method="dialog">
+      <div class="dialog__head">
+        <h3 id="cr-dialog-title">Add Compatibility Rule</h3>
+        <button type="button" class="btn btn--outline btn--sm" id="cr-cancel">Close</button>
+      </div>
+      <div class="dialog__body">
+        <input type="hidden" name="id" />
+        <div class="field">
+          <label for="cr-name">Rule name *</label>
+          <input id="cr-name" name="name" type="text" required minlength="3" maxlength="160" />
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cr-type">Rule type *</label>
+            <select id="cr-type" name="rule_type" required>
+              <option value="required_category">Required category</option>
+              <option value="panel_inverter_voltage">Panel / inverter voltage limit</option>
+              <option value="panel_inverter_power">Panel / inverter DC-AC ratio</option>
+              <option value="battery_inverter_voltage">Battery / inverter voltage</option>
+              <option value="battery_inverter_chemistry">Battery chemistry allowlist</option>
+              <option value="system_phase">System phase constraint</option>
+              <option value="string_panel_count">String panel count min/max</option>
+              <option value="acdb_dcdb_rating">ACDB / DCDB minimum kW rating</option>
+              <option value="cable_rating">Cable minimum sq.mm</option>
+              <option value="mutually_exclusive_products">Mutually exclusive products</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cr-severity">Severity</label>
+            <select id="cr-severity" name="severity">
+              <option value="error">Error (blocks submission)</option>
+              <option value="warning">Warning (advisory)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="cr-desc">Description</label>
+          <textarea id="cr-desc" name="description" maxlength="1000" style="min-height:68px;"></textarea>
+        </div>
+        <div class="field">
+          <label for="cr-config">Rule configuration (JSON object)</label>
+          <textarea id="cr-config" name="rule_config" style="min-height:110px; font-family:monospace; font-size:0.84rem;" placeholder='{"when_category_slug":"solar-panels","require_category_slug":"dcdb","message":"DCDB required with solar panels."}'></textarea>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cr-order">Display order</label>
+            <input id="cr-order" name="display_order" type="number" min="0" value="0" />
+          </div>
+          <div class="check-row" style="align-items:end; padding-bottom:0.65rem;">
+            <label><input type="checkbox" name="is_active" checked /> Active</label>
+          </div>
+        </div>
+      </div>
+      <div class="dialog__foot">
+        <button type="submit" class="btn btn--primary btn--sm" id="cr-save-btn">Save rule</button>
+      </div>
+    </form>
+  </dialog>
+</AdminLayout>
+
+<script>
+  interface RuleRow {
+    id: string;
+    name: string;
+    description: string;
+    rule_type: string;
+    rule_config: Record<string, unknown>;
+    severity: 'error' | 'warning';
+    is_active: boolean;
+    display_order: number;
+  }
+
+  const tbody = document.getElementById('cr-tbody') as HTMLTableSectionElement;
+  const isOwner = document.querySelector<HTMLElement>('[data-is-owner]')?.dataset.isOwner === 'true';
+  const feedback = document.getElementById('cr-feedback') as HTMLElement;
+  const dialog = document.getElementById('cr-dialog') as HTMLDialogElement;
+  const dialogTitle = document.getElementById('cr-dialog-title') as HTMLElement;
+  const form = document.getElementById('cr-form') as HTMLFormElement;
+  const saveBtn = document.getElementById('cr-save-btn') as HTMLButtonElement;
+
+  function showMsg(type: 'success' | 'error', text: string) {
+    feedback.hidden = false;
+    feedback.className = `alert alert--${type} feedback-banner`;
+    feedback.textContent = text;
+  }
+
+  function openForm(rule?: RuleRow) {
+    form.reset();
+    dialogTitle.textContent = rule ? 'Edit Compatibility Rule' : 'Add Compatibility Rule';
+    (form.elements.namedItem('id') as HTMLInputElement).value = rule?.id || '';
+    (form.elements.namedItem('name') as HTMLInputElement).value = rule?.name || '';
+    (form.elements.namedItem('rule_type') as HTMLSelectElement).value = rule?.rule_type || 'required_category';
+    (form.elements.namedItem('severity') as HTMLSelectElement).value = rule?.severity || 'error';
+    (form.elements.namedItem('description') as HTMLTextAreaElement).value = rule?.description || '';
+    (form.elements.namedItem('rule_config') as HTMLTextAreaElement).value = JSON.stringify(
+      rule?.rule_config || {},
+      null,
+      2
+    );
+    (form.elements.namedItem('display_order') as HTMLInputElement).value = String(rule?.display_order ?? 0);
+    (form.elements.namedItem('is_active') as HTMLInputElement).checked = rule ? rule.is_active : true;
+    dialog.showModal();
+  }
+
+  async function loadRules() {
+    const res = await fetch('/api/admin/compatibility-rules');
+    tbody.replaceChildren();
+    if (!res.ok) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 6;
+      td.className = 'empty-state';
+      td.textContent = 'No rules loaded (verify 0003_quotations_catalog.sql is applied).';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+    const { items } = (await res.json()) as { items: RuleRow[] };
+    if (items.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 6;
+      td.className = 'empty-state';
+      td.textContent = 'No custom compatibility rules configured yet. Built-in electrical checks remain active.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for (const r of items) {
+      const tr = document.createElement('tr');
+      const tdOrd = document.createElement('td');
+      tdOrd.className = 'tabular';
+      tdOrd.textContent = String(r.display_order);
+
+      const tdName = document.createElement('td');
+      const st = document.createElement('strong');
+      st.textContent = r.name;
+      tdName.appendChild(st);
+
+      const tdType = document.createElement('td');
+      tdType.textContent = r.rule_type;
+
+      const tdSev = document.createElement('td');
+      const sBadge = document.createElement('span');
+      sBadge.className = r.severity === 'error' ? 'badge badge--error' : 'badge badge--amber';
+      sBadge.textContent = r.severity;
+      tdSev.appendChild(sBadge);
+
+      const tdStat = document.createElement('td');
+      const stBadge = document.createElement('span');
+      stBadge.className = r.is_active ? 'badge badge--success' : 'badge';
+      stBadge.textContent = r.is_active ? 'Active' : 'Inactive';
+      tdStat.appendChild(stBadge);
+
+      const tdAct = document.createElement('td');
+      const wrap = document.createElement('div');
+      wrap.className = 'row-actions';
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn--outline btn--sm';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', () => openForm(r));
+      wrap.appendChild(editBtn);
+
+      if (isOwner) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn--outline btn--sm';
+        delBtn.style.color = '#8b2620';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', async () => {
+          if (!window.confirm(`Delete rule "${r.name}"?`)) return;
+          const dr = await fetch(`/api/admin/compatibility-rules?id=${encodeURIComponent(r.id)}`, {
+            method: 'DELETE',
+          });
+          if (dr.ok) {
+            showMsg('success', 'Rule deleted.');
+            loadRules();
+          } else {
+            const d = (await dr.json().catch(() => null)) as { error?: string } | null;
+            showMsg('error', d?.error || 'Failed to delete rule.');
+          }
+        });
+        wrap.appendChild(delBtn);
+      }
+
+      tdAct.appendChild(wrap);
+      tr.append(tdOrd, tdName, tdType, tdSev, tdStat, tdAct);
+      tbody.appendChild(tr);
+    }
+  }
+
+  document.getElementById('cr-add-btn')?.addEventListener('click', () => openForm());
+  document.getElementById('cr-cancel')?.addEventListener('click', () => dialog.close());
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    let parsedCfg: Record<string, unknown> = {};
+    try {
+      const rawCfg = String(fd.get('rule_config') || '{}').trim();
+      const obj = JSON.parse(rawCfg || '{}');
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error();
+      parsedCfg = obj as Record<string, unknown>;
+    } catch {
+      showMsg('error', 'Rule configuration must be a valid JSON object.');
+      return;
+    }
+
+    const id = String(fd.get('id') || '').trim();
+    const payload: Record<string, unknown> = {
+      name: String(fd.get('name') || '').trim(),
+      rule_type: String(fd.get('rule_type') || 'required_category'),
+      severity: String(fd.get('severity') || 'error'),
+      description: String(fd.get('description') || '').trim(),
+      rule_config: parsedCfg,
+      display_order: Number(fd.get('display_order') || 0),
+      is_active: (form.elements.namedItem('is_active') as HTMLInputElement).checked,
+    };
+    if (id) payload.id = id;
+
+    saveBtn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/compatibility-rules', {
+        method: id ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        showMsg('error', data?.error || 'Could not save rule.');
+        return;
+      }
+      dialog.close();
+      showMsg('success', id ? 'Rule updated.' : 'Rule created.');
+      loadRules();
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  loadRules();
+</script>

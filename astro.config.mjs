@@ -8,6 +8,11 @@ export default defineConfig({
   output: 'server',
   adapter: vercel({
     webAnalytics: { enabled: false },
+    includeFiles: [
+      'src/assets/pdf/meera-logo-mark.png',
+      'src/assets/pdf/NotoSans-Regular.ttf',
+      'src/assets/pdf/NotoSans-Bold.ttf',
+    ],
   }),
   security: {
     checkOrigin: true,

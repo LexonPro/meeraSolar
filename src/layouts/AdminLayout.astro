@@ -14,9 +14,14 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/admin';
 const navItems = [
   { href: '/admin', label: 'Overview', icon: 'activity', exact: true },
   { href: '/admin/enquiries', label: 'Enquiries', icon: 'mail' },
+  { href: '/admin/quotations', label: 'Quotations', icon: 'file-check' },
+  { href: '/admin/products', label: 'Products', icon: 'layers' },
+  { href: '/admin/product-categories', label: 'Categories', icon: 'grid' },
+  { href: '/admin/compatibility-rules', label: 'Compatibility', icon: 'cpu' },
+  { href: '/admin/quotation-config', label: 'Quote Config', icon: 'clipboard' },
   { href: '/admin/services', label: 'Services', icon: 'wrench' },
-  { href: '/admin/projects', label: 'Projects', icon: 'grid' },
-  { href: '/admin/faqs', label: 'FAQs', icon: 'clipboard' },
+  { href: '/admin/projects', label: 'Projects', icon: 'home' },
+  { href: '/admin/faqs', label: 'FAQs', icon: 'check' },
   { href: '/admin/media', label: 'Media Library', icon: 'sun' },
   { href: '/admin/settings', label: 'Settings', icon: 'shield-check' },
 ];

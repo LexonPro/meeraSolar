@@ -1,0 +1,638 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+import { applyPublicCacheHeaders, getSiteSettings } from '../../lib/content';
+import { fetchActiveCategories } from '../../lib/catalog-data';
+import { getIconSvg } from '../../lib/icons';
+import { buildBreadcrumbJsonLd, buildLocalBusinessJsonLd } from '../../lib/seo';
+import { createSupabasePublicClient } from '../../lib/supabase';
+
+applyPublicCacheHeaders(Astro.response.headers);
+const { settings } = await getSiteSettings();
+const supabase = createSupabasePublicClient();
+const categories = supabase ? await fetchActiveCategories(supabase) : [];
+
+const jsonLd = [
+  buildLocalBusinessJsonLd(settings.business, settings.social),
+  buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    { name: 'Products', path: '/products' },
+  ]),
+];
+---
+
+<MainLayout
+  title={`Solar Products Catalogue | ${settings.business.name}`}
+  description="Browse solar panels, inverters, batteries, ACDB, DCDB, wires, mounting structures, and accessories to build a guided quotation with Meera Enterprises (Solar)."
+  settings={settings}
+  canonicalPath="/products"
+  jsonLd={jsonLd}
+>
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Products</span>
+      </nav>
+      <h1>Solar Products Catalogue</h1>
+      <p class="lead">
+        Select genuine solar components across categories, verify compatibility, and generate an
+        instant product-based quotation with transparent selling prices.
+      </p>
+      <div style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 0.75rem;">
+        <a href="/quote" class="btn btn--primary" id="hero-quote-cta">
+          Open Quotation Builder
+          <span set:html={getIconSvg('arrow-right', 'icon', 16)} />
+        </a>
+        <a href="/contact#enquiry-form" class="btn btn--outline-light">Request site survey</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <!-- Category filter pills -->
+      <div class="cat-bar" role="tablist" aria-label="Product categories">
+        <button type="button" class="cat-pill is-active" data-cat-filter="all">All Categories</button>
+        {categories.map((cat) => (
+          <button type="button" class="cat-pill" data-cat-filter={cat.slug}>{cat.name}</button>
+        ))}
+      </div>
+
+      <!-- Filter toolbar -->
+      <div class="prod-toolbar">
+        <input
+          type="search"
+          id="prod-search"
+          placeholder="Search product, brand, model, or SKU…"
+          aria-label="Search products"
+        />
+        <select id="prod-brand" aria-label="Filter by brand">
+          <option value="all">All brands</option>
+        </select>
+        <select id="prod-availability" aria-label="Filter by availability">
+          <option value="all">All availability</option>
+          <option value="available">Available only</option>
+          <option value="unavailable">Unavailable</option>
+        </select>
+        <select id="prod-sort" aria-label="Sort products">
+          <option value="order">Recommended order</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+          <option value="name_asc">Name: A to Z</option>
+          <option value="newest">Newest first</option>
+        </select>
+      </div>
+
+      <div id="prod-feedback" class="alert alert--info" hidden role="status" style="margin-bottom: 1.25rem;"></div>
+
+      <div id="prod-grid" class="prod-grid">
+        <div class="prod-empty">Loading solar products…</div>
+      </div>
+
+      <div id="prod-pagination" class="prod-pagination" hidden>
+        <span id="prod-summary" class="field-hint"></span>
+        <div style="display:flex; gap:0.5rem;">
+          <button type="button" class="btn btn--outline btn--sm" id="prod-prev" disabled>Previous</button>
+          <button type="button" class="btn btn--outline btn--sm" id="prod-next" disabled>Next</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Floating Quotation Cart bar (positioned clear of WhatsApp FAB) -->
+  <div id="cart-banner" class="cart-banner" hidden role="region" aria-label="Quotation cart summary">
+    <div class="container cart-banner__inner">
+      <div>
+        <strong id="cart-banner-count" class="tabular">0 products selected</strong>
+        <span class="cart-banner__hint">Prices & compatibility verified on backend</span>
+      </div>
+      <a href="/quote" class="btn btn--primary btn--sm">Review Quotation</a>
+    </div>
+  </div>
+</MainLayout>
+
+<script>
+  interface CartEntry {
+    product_id: string;
+    quantity: number;
+  }
+  interface ProductItem {
+    id: string;
+    name: string;
+    slug: string;
+    sku: string;
+    brand: string;
+    model_number: string;
+    short_description: string;
+    selling_price: number;
+    unit: string;
+    min_quantity: number;
+    availability_status: 'available' | 'unavailable';
+    category?: { name: string; slug: string };
+    images: Array<{ public_url: string; alt_text: string; is_primary: boolean }>;
+  }
+
+  const CART_KEY = 'meera_quote_cart_v1';
+  const grid = document.getElementById('prod-grid') as HTMLElement;
+  const feedback = document.getElementById('prod-feedback') as HTMLElement;
+  const searchInput = document.getElementById('prod-search') as HTMLInputElement;
+  const brandSelect = document.getElementById('prod-brand') as HTMLSelectElement;
+  const availSelect = document.getElementById('prod-availability') as HTMLSelectElement;
+  const sortSelect = document.getElementById('prod-sort') as HTMLSelectElement;
+  const paginationEl = document.getElementById('prod-pagination') as HTMLElement;
+  const summaryEl = document.getElementById('prod-summary') as HTMLElement;
+  const prevBtn = document.getElementById('prod-prev') as HTMLButtonElement;
+  const nextBtn = document.getElementById('prod-next') as HTMLButtonElement;
+  const cartBanner = document.getElementById('cart-banner') as HTMLElement;
+  const cartBannerCount = document.getElementById('cart-banner-count') as HTMLElement;
+
+  let activeCat = new URLSearchParams(window.location.search).get('category') || 'all';
+  let page = 1;
+  let totalPages = 1;
+  let searchTimer: number | undefined;
+  let brandsPopulated = false;
+
+  function readCart(): CartEntry[] {
+    try {
+      const raw = window.localStorage.getItem(CART_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((x) => x && typeof x.product_id === 'string' && Number(x.quantity) > 0)
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeCart(items: CartEntry[]) {
+    try {
+      window.localStorage.setItem(CART_KEY, JSON.stringify(items));
+    } catch {
+      // ignore storage quota errors
+    }
+    renderCartBadge(items);
+  }
+
+  function renderCartBadge(items = readCart()) {
+    const count = items.length;
+    if (count === 0) {
+      cartBanner.hidden = true;
+      return;
+    }
+    cartBanner.hidden = false;
+    cartBannerCount.textContent = `${count} product${count === 1 ? '' : 's'} in quotation cart`;
+  }
+
+  function addToCart(product: ProductItem) {
+    const items = readCart();
+    const existing = items.find((i) => i.product_id === product.id);
+    if (existing) {
+      existing.quantity = Math.round((existing.quantity + (product.min_quantity || 1)) * 1000) / 1000;
+    } else {
+      items.push({ product_id: product.id, quantity: product.min_quantity || 1 });
+    }
+    writeCart(items);
+    feedback.hidden = false;
+    feedback.className = 'alert alert--success';
+    feedback.textContent = `Added "${product.name}" to your quotation cart.`;
+    window.setTimeout(() => {
+      feedback.hidden = true;
+    }, 3000);
+  }
+
+  function formatInr(val: number): string {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 2,
+    }).format(val);
+  }
+
+  async function loadProducts() {
+    grid.replaceChildren();
+    const loading = document.createElement('div');
+    loading.className = 'prod-empty';
+    loading.textContent = 'Loading solar products…';
+    grid.appendChild(loading);
+
+    const qs = new URLSearchParams({
+      category: activeCat,
+      brand: brandSelect.value,
+      availability: availSelect.value,
+      sort: sortSelect.value,
+      q: searchInput.value.trim(),
+      page: String(page),
+      pageSize: '24',
+    });
+
+    try {
+      const res = await fetch(`/api/products?${qs}`);
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as {
+        items: ProductItem[];
+        total: number;
+        page: number;
+        totalPages: number;
+        brands: string[];
+        configured: boolean;
+      };
+
+      if (!brandsPopulated && Array.isArray(data.brands) && data.brands.length > 0) {
+        brandsPopulated = true;
+        for (const b of data.brands) {
+          const opt = document.createElement('option');
+          opt.value = b;
+          opt.textContent = b;
+          brandSelect.appendChild(opt);
+        }
+      }
+
+      grid.replaceChildren();
+      if (!data.configured) {
+        const empty = document.createElement('div');
+        empty.className = 'prod-empty';
+        empty.textContent =
+          'Product catalogue database setup is pending. Please check back soon or call +91 7800559676.';
+        grid.appendChild(empty);
+        paginationEl.hidden = true;
+        return;
+      }
+
+      if (data.items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'prod-empty';
+        empty.textContent =
+          data.total === 0 && activeCat === 'all' && !searchInput.value.trim()
+            ? 'No solar products have been published yet. Administrators can add products in /admin/products.'
+            : 'No products match your selected filters.';
+        grid.appendChild(empty);
+        paginationEl.hidden = true;
+        return;
+      }
+
+      totalPages = data.totalPages || 1;
+      paginationEl.hidden = totalPages <= 1 && data.total <= 24;
+      summaryEl.textContent = `${data.total} product${data.total === 1 ? '' : 's'} · Page ${data.page} of ${totalPages}`;
+      prevBtn.disabled = data.page <= 1;
+      nextBtn.disabled = data.page >= totalPages;
+
+      for (const p of data.items) {
+        const card = document.createElement('article');
+        card.className = 'prod-card';
+
+        const imgWrap = document.createElement('a');
+        imgWrap.href = `/products/${encodeURIComponent(p.slug)}`;
+        imgWrap.className = 'prod-card__media';
+        const cover = p.images.find((i) => i.is_primary) || p.images[0];
+        if (cover && cover.public_url) {
+          const img = document.createElement('img');
+          img.src = cover.public_url;
+          img.alt = cover.alt_text || p.name;
+          img.loading = 'lazy';
+          imgWrap.appendChild(img);
+        } else {
+          const ph = document.createElement('div');
+          ph.className = 'prod-card__placeholder';
+          ph.textContent = p.category?.name || 'Solar Product';
+          imgWrap.appendChild(ph);
+        }
+
+        const body = document.createElement('div');
+        body.className = 'prod-card__body';
+
+        const top = document.createElement('div');
+        top.className = 'prod-card__meta';
+        const catBadge = document.createElement('span');
+        catBadge.className = 'badge badge--navy';
+        catBadge.textContent = p.category?.name || 'Product';
+        const availBadge = document.createElement('span');
+        availBadge.className =
+          p.availability_status === 'available' ? 'badge badge--success' : 'badge badge--error';
+        availBadge.textContent =
+          p.availability_status === 'available' ? 'Available' : 'Unavailable';
+        top.append(catBadge, availBadge);
+
+        const title = document.createElement('h2');
+        title.className = 'prod-card__title';
+        const titleLink = document.createElement('a');
+        titleLink.href = `/products/${encodeURIComponent(p.slug)}`;
+        titleLink.textContent = p.name;
+        title.appendChild(titleLink);
+
+        const sub = document.createElement('p');
+        sub.className = 'prod-card__sub';
+        sub.textContent = [p.brand, p.model_number].filter(Boolean).join(' · ') || `SKU: ${p.sku}`;
+
+        const desc = document.createElement('p');
+        desc.className = 'prod-card__desc';
+        desc.textContent = p.short_description;
+
+        const priceRow = document.createElement('div');
+        priceRow.className = 'prod-card__price tabular';
+        priceRow.textContent = `${formatInr(p.selling_price)} / ${p.unit}`;
+
+        const actions = document.createElement('div');
+        actions.className = 'prod-card__actions';
+        const viewBtn = document.createElement('a');
+        viewBtn.href = `/products/${encodeURIComponent(p.slug)}`;
+        viewBtn.className = 'btn btn--outline btn--sm';
+        viewBtn.textContent = 'View details';
+
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'btn btn--primary btn--sm';
+        if (p.availability_status === 'available') {
+          addBtn.textContent = 'Add to quote';
+          addBtn.addEventListener('click', () => addToCart(p));
+        } else {
+          addBtn.disabled = true;
+          addBtn.textContent = 'Unavailable';
+        }
+        actions.append(viewBtn, addBtn);
+
+        body.append(top, title, sub);
+        if (p.short_description) body.append(desc);
+        body.append(priceRow, actions);
+        card.append(imgWrap, body);
+        grid.appendChild(card);
+      }
+    } catch {
+      grid.replaceChildren();
+      const empty = document.createElement('div');
+      empty.className = 'prod-empty';
+      empty.textContent = 'Unable to load products right now. Please try again shortly.';
+      grid.appendChild(empty);
+    }
+  }
+
+  // Activate category pill matching query param
+  document.querySelectorAll<HTMLButtonElement>('[data-cat-filter]').forEach((btn) => {
+    const slug = btn.dataset.catFilter || 'all';
+    btn.classList.toggle('is-active', slug === activeCat);
+    btn.addEventListener('click', () => {
+      activeCat = slug;
+      page = 1;
+      document.querySelectorAll<HTMLButtonElement>('[data-cat-filter]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.catFilter === activeCat);
+      });
+      loadProducts();
+    });
+  });
+
+  searchInput.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      page = 1;
+      loadProducts();
+    }, 280);
+  });
+  brandSelect.addEventListener('change', () => {
+    page = 1;
+    loadProducts();
+  });
+  availSelect.addEventListener('change', () => {
+    page = 1;
+    loadProducts();
+  });
+  sortSelect.addEventListener('change', () => {
+    page = 1;
+    loadProducts();
+  });
+  prevBtn.addEventListener('click', () => {
+    if (page > 1) {
+      page -= 1;
+      loadProducts();
+    }
+  });
+  nextBtn.addEventListener('click', () => {
+    if (page < totalPages) {
+      page += 1;
+      loadProducts();
+    }
+  });
+
+  renderCartBadge();
+  loadProducts();
+</script>
+
+<style>
+  .cat-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .cat-pill {
+    min-height: 40px;
+    padding: 0.45rem 0.95rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--navy);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .cat-pill:hover {
+    border-color: var(--navy);
+  }
+
+  .cat-pill.is-active {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: var(--off-white);
+  }
+
+  .prod-toolbar {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 1.75rem;
+    grid-template-columns: 1fr;
+  }
+
+  @media (min-width: 640px) {
+    .prod-toolbar {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .prod-toolbar {
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+    }
+  }
+
+  .prod-toolbar input,
+  .prod-toolbar select {
+    min-height: 44px;
+    padding: 0.55rem 0.85rem;
+    border-radius: var(--radius-md);
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    font-size: 0.92rem;
+  }
+
+  .prod-grid {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: 1fr;
+  }
+
+  @media (min-width: 640px) {
+    .prod-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .prod-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .prod-empty {
+    grid-column: 1 / -1;
+    padding: 3rem 1.5rem;
+    text-align: center;
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--text-muted);
+  }
+
+  :global(.prod-card) {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  :global(.prod-card__media) {
+    display: block;
+    aspect-ratio: 4 / 3;
+    background: var(--surface-warm);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  :global(.prod-card__media img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  :global(.prod-card__placeholder) {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    color: var(--text-subtle);
+    font-weight: 700;
+    font-size: 0.88rem;
+  }
+
+  :global(.prod-card__body) {
+    padding: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+  }
+
+  :global(.prod-card__meta) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    justify-content: space-between;
+  }
+
+  :global(.prod-card__title) {
+    font-size: 1.08rem;
+    line-height: 1.3;
+  }
+
+  :global(.prod-card__title a:hover) {
+    text-decoration: underline;
+  }
+
+  :global(.prod-card__sub) {
+    font-size: 0.82rem;
+    color: var(--teal);
+    font-weight: 600;
+  }
+
+  :global(.prod-card__desc) {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  :global(.prod-card__price) {
+    margin-top: auto;
+    padding-top: 0.65rem;
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--navy);
+  }
+
+  :global(.prod-card__actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.4rem;
+  }
+
+  :global(.prod-card__actions .btn) {
+    flex: 1;
+  }
+
+  .prod-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 2rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .cart-banner {
+    position: sticky;
+    bottom: 0;
+    z-index: 80;
+    background: var(--navy);
+    color: var(--off-white);
+    border-top: 2px solid var(--amber);
+    padding-block: 0.75rem;
+    /* Leave horizontal room on right for floating WhatsApp FAB */
+    padding-right: 5rem;
+  }
+
+  @media (min-width: 640px) {
+    .cart-banner {
+      padding-right: 9.5rem;
+    }
+  }
+
+  .cart-banner__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .cart-banner__hint {
+    display: block;
+    font-size: 0.76rem;
+    color: rgba(248, 247, 242, 0.72);
+  }
+</style>
