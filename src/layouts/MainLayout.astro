@@ -13,6 +13,7 @@ interface Props {
   canonicalPath?: string;
   jsonLd?: Record<string, unknown>[];
   ogImagePath?: string;
+  ogImageAlt?: string;
   hasIntro?: boolean;
 }
 
@@ -23,12 +24,15 @@ const {
   canonicalPath = Astro.url.pathname,
   jsonLd = [],
   ogImagePath = '/images/solar-residential-hero.webp',
+  ogImageAlt = 'Illustrative rooftop solar residence for Meera Enterprises (Solar), Jaunpur',
   hasIntro = false,
 } = Astro.props;
 
 const canonicalUrl = buildCanonicalUrl(canonicalPath);
 const baseUrl = getCanonicalBaseUrl();
-const ogImageUrl = `${baseUrl}${ogImagePath}`;
+const ogImageUrl = /^https?:\/\//i.test(ogImagePath)
+  ? ogImagePath
+  : `${baseUrl}${ogImagePath.startsWith('/') ? ogImagePath : `/${ogImagePath}`}`;
 ---
 
 <!doctype html>
@@ -52,7 +56,7 @@ const ogImageUrl = `${baseUrl}${ogImagePath}`;
     <meta property="og:image" content={ogImageUrl} />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="720" />
-    <meta property="og:image:alt" content="Illustrative rooftop solar residence for Meera Enterprises (Solar), Jaunpur" />
+    <meta property="og:image:alt" content={ogImageAlt} />
     <meta property="og:locale" content="en_IN" />
 
     <!-- Twitter Card -->
