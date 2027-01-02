@@ -129,4 +129,19 @@ describe('Security & RLS schema static checks', () => {
     expect(Array.isArray(result.present)).toBe(true);
     expect(typeof result.ready).toBe('boolean');
   });
+
+  it('extends existing projects and media safely in 0005_project_showcase.sql with zero fake rows', () => {
+    const sql05 = fs.readFileSync(
+      path.join(ROOT, 'supabase/migrations/0005_project_showcase.sql'),
+      'utf8'
+    );
+    expect(sql05).toContain('alter table public.projects');
+    expect(sql05).toContain('alter table public.media');
+    expect(sql05).not.toMatch(/\b(drop\s+table|truncate|create\s+table)\b/i);
+    expect(sql05).not.toMatch(/\binsert\s+into\s+public\.projects\b/i);
+    expect(sql05).toContain("check (status <> 'published' or project_status = 'completed')");
+    expect(sql05).toContain('uq_media_one_primary_per_project');
+    expect(sql05).toContain("p.status = 'published'");
+    expect(sql05).toContain("p.project_status = 'completed'");
+  });
 });
