@@ -55,8 +55,7 @@ export const skuSchema = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._\-]{1,63}$/, 'SKU may contain letters, numbers, dots, hyphens, and underscores.');
 
 export const sellingPriceSchema = z.coerce
-  .number()
-  .finite('Enter a valid selling price.')
+  .number('Enter a valid selling price.')
   .min(0, 'Selling price cannot be negative.')
   .max(99_999_999.99, 'Selling price exceeds maximum allowed value.')
   .refine((v) => hasAtMostDecimals(v, 2), 'Selling price may have at most 2 decimal places.');
@@ -66,7 +65,7 @@ export const productSpecificationsSchema = z
     z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_.\- ]+$/, 'Invalid specification key.'),
     z.union([
       z.string().transform((v) => stripControlChars(v, false).trim()).pipe(z.string().max(240)),
-      z.number().finite(),
+      z.number(),
       z.boolean(),
       z.null(),
     ])
@@ -128,7 +127,6 @@ export const productInputSchema = z
     allows_decimal_qty: z.boolean().default(false),
     min_quantity: z.coerce
       .number()
-      .finite()
       .positive('Minimum quantity must be greater than zero.')
       .max(100_000)
       .refine((v) => hasAtMostDecimals(v, 3), 'Minimum quantity allows at most 3 decimal places.')
@@ -137,7 +135,6 @@ export const productInputSchema = z
       .union([
         z.coerce
           .number()
-          .finite()
           .positive()
           .max(100_000)
           .refine((v) => hasAtMostDecimals(v, 3), 'Maximum quantity allows at most 3 decimal places.'),
@@ -200,7 +197,6 @@ export const productPatchSchema = z.object({
   allows_decimal_qty: z.boolean().optional(),
   min_quantity: z.coerce
     .number()
-    .finite()
     .positive()
     .max(100_000)
     .refine((v) => hasAtMostDecimals(v, 3))
@@ -209,7 +205,6 @@ export const productPatchSchema = z.object({
     .union([
       z.coerce
         .number()
-        .finite()
         .positive()
         .max(100_000)
         .refine((v) => hasAtMostDecimals(v, 3)),
@@ -302,7 +297,6 @@ export const extraChargeSchema = z.object({
     .pipe(z.string().min(2).max(100)),
   amount: z.coerce
     .number()
-    .finite()
     .min(0)
     .max(10_000_000)
     .refine((v) => hasAtMostDecimals(v, 2), 'Amount allows at most 2 decimal places.'),
@@ -314,21 +308,18 @@ export const quotationPricingConfigInputSchema = z
     is_reviewed: z.boolean().default(true),
     installation_charges: z.coerce
       .number()
-      .finite()
       .min(0)
       .max(10_000_000)
       .refine((v) => hasAtMostDecimals(v, 2)),
     installation_charge_type: z.enum(['flat', 'per_kw']).default('flat'),
     transportation_charges: z.coerce
       .number()
-      .finite()
       .min(0)
       .max(10_000_000)
       .refine((v) => hasAtMostDecimals(v, 2)),
     discount_type: z.enum(['none', 'flat', 'percent']).default('none'),
     discount_value: z.coerce
       .number()
-      .finite()
       .min(0)
       .max(10_000_000)
       .refine((v) => hasAtMostDecimals(v, 2)),
@@ -336,7 +327,6 @@ export const quotationPricingConfigInputSchema = z
       .union([
         z.coerce
           .number()
-          .finite()
           .min(0)
           .max(10_000_000)
           .refine((v) => hasAtMostDecimals(v, 2)),
@@ -353,7 +343,6 @@ export const quotationPricingConfigInputSchema = z
       .default('GST'),
     tax_rate_percent: z.coerce
       .number()
-      .finite()
       .min(0)
       .max(100)
       .refine((v) => hasAtMostDecimals(v, 2)),
@@ -378,8 +367,7 @@ export const quotationPricingConfigInputSchema = z
 export const quotationItemInputSchema = z.object({
   product_id: z.uuid('Invalid product selected.'),
   quantity: z.coerce
-    .number()
-    .finite('Enter a valid quantity.')
+    .number('Enter a valid quantity.')
     .positive('Quantity must be greater than zero.')
     .max(100_000, 'Quantity exceeds maximum allowed value.')
     .refine((v) => hasAtMostDecimals(v, 3), 'Quantity may have at most 3 decimal places.'),
