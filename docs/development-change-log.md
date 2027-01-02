@@ -109,3 +109,43 @@ Every tracked file change received its own individual Git commit and individual 
 | 22 | 2027-01-02T09:33:39+05:30 | Automated Tests | `tests/security.test.ts` | test(security): assert project showcase migration constraints and RLS invariants | `4137b71` | pass | verified |
 
 Note: This file itself (`docs/development-change-log.md`) was committed and pushed individually as commit #23 (`a2ca3a2`).
+
+---
+
+## Feature 3 — Installation Tracking System
+
+Branch: `feat/installation-tracking` (branched from `feat/project-showcase` @ `10cb6ea`, which already contains Feature 1 + Feature 2 cleanly merged)
+
+Every tracked file change received its own individual Git commit and individual verified push using real-time timestamps (no backdating).
+
+| # | Date/Time | File | Summary | Commit | Validation | Push |
+|---|---|---|---|---|---|---|
+| 1 | 2027-01-02T21:33:20+05:30 | `supabase/migrations/0006_installation_tracking.sql` | feat(tracking): add installation tracking schema, milestones, RLS, and private media bucket | `45f941c` | pass | verified |
+| 2 | 2027-01-02T21:33:58+05:30 | `src/lib/installation-tracking.ts` | feat(tracking): add 7-stage domain model, CSPRNG tracking ID, transition rules, and Zod schemas | `49e8d7b` | pass | verified |
+| 3 | 2027-01-02T21:34:28+05:30 | `src/lib/tracking-security.ts` | feat(tracking): add salted HMAC OTP and scoped revocable tracking session helpers | `f769e4b` | pass | verified |
+| 4 | 2027-01-02T21:34:53+05:30 | `src/env.d.ts` | chore(env): declare optional email and WhatsApp notification env types | `1d4c548` | pass | verified |
+| 5 | 2027-01-02T21:36:07+05:30 | `src/lib/tracking-notifications.ts` | feat(tracking): add deduplicated email and WhatsApp notification provider abstraction | `b2e8dec` | pass | verified |
+| 6 | 2027-01-02T21:36:40+05:30 | `src/lib/tracking-media.ts` | feat(tracking): add private installation-media Sharp processor and signed URL helper | `6003488` | pass | verified |
+| 7 | 2027-01-02T21:37:17+05:30 | `src/pages/api/tracking/request-code.ts` | feat(tracking): add enumeration-safe OTP verification request endpoint | `6d7ad28` | pass | verified |
+| 8 | 2027-01-02T21:37:58+05:30 | `src/pages/api/tracking/verify.ts` | feat(tracking): add constant-time OTP verification and revocable session endpoint | `f1752e6` | pass | verified |
+| 9 | 2027-01-02T21:38:34+05:30 | `src/pages/api/tracking/session.ts` | feat(tracking): add cookie-scoped customer tracking session endpoint with signed media URLs | `00d938e` | pass | verified |
+| 10 | 2027-01-02T21:39:03+05:30 | `src/pages/api/tracking/logout.ts` | feat(tracking): add customer tracking session logout and revocation endpoint | `1b868ad` | pass | verified |
+| 11 | 2027-01-02T21:39:34+05:30 | `src/pages/api/admin/tracking/index.ts` | feat(tracking): add admin installation tracking list, filters, and 9-metric dashboard API | `3b17198` | pass | verified |
+| 12 | 2027-01-02T21:40:03+05:30 | `src/pages/api/admin/tracking/convert-enquiry.ts` | feat(tracking): add atomic enquiry-to-installation conversion endpoint with collision retry | `36cf85e` | pass | verified |
+| 13 | 2027-01-02T21:40:39+05:30 | `src/pages/api/admin/tracking/[id].ts` | feat(tracking): add admin tracking detail, stage transition, audit, and owner delete API | `0c30556` | pass | verified |
+| 14 | 2027-01-02T21:41:11+05:30 | `src/pages/api/admin/tracking/[id]/estimate.ts` | feat(tracking): add completion estimate and delay update API with audit and notifications | `2173151` | pass | verified |
+| 15 | 2027-01-02T21:41:55+05:30 | `src/pages/api/admin/tracking/[id]/media.ts` | feat(tracking): add private installation progress media upload, visibility, and owner delete API | `8597df4` | pass | verified |
+| 16 | 2027-01-02T21:42:20+05:30 | `src/pages/api/admin/tracking/notifications/retry.ts` | feat(tracking): add safe admin retry endpoint for failed or queued notifications | `be259fc` | pass | verified |
+| 17 | 2027-01-02T21:43:12+05:30 | `src/pages/track-installation.astro` | feat(tracking): add customer /track-installation page with OTP verification and 7-stage timeline | `eda70b5` | pass | verified |
+| 18 | 2027-01-02T21:43:47+05:30 | `src/components/Footer.astro` | feat(nav): add Track Installation link to site footer | `7bb1404` | pass | verified |
+| 19 | 2027-01-02T21:44:05+05:30 | `src/components/Header.astro` | feat(nav): add Track Installation link to mobile navigation drawer | `11ddaef` | pass | verified |
+| 20 | 2027-01-02T21:45:04+05:30 | `src/pages/admin/tracking.astro` | feat(admin): add installation tracking console, 9 metrics, milestone manager, and private photo UI | `c9603e1` | pass | verified |
+| 21 | 2027-01-02T21:45:29+05:30 | `src/layouts/AdminLayout.astro` | feat(admin): add Installations navigation link to admin sidebar | `e6e6f7a` | pass | verified |
+| 22 | 2027-01-02T21:45:44+05:30 | `src/pages/admin/index.astro` | feat(admin): add Installation Tracking quick action on admin overview | `640bc17` | pass | verified |
+| 23 | 2027-01-02T21:46:00+05:30 | `src/pages/admin/enquiries.astro` | feat(admin): add Convert to installation shortcut in enquiry detail modal | `4fcf778` | pass | verified |
+| 24 | 2027-01-02T21:46:17+05:30 | `src/pages/sitemap.xml.ts` | feat(seo): add /track-installation route to canonical sitemap.xml | `24a7ae6` | pass | verified |
+| 25 | 2027-01-02T21:46:51+05:30 | `tests/installation-tracking.test.ts` | test(tracking): add unit tests for tracking IDs, transitions, OTP hashing, and notifications | `05d26f2` | pass | verified |
+| 26 | 2027-01-02T21:47:22+05:30 | `tests/endpoints.test.ts` | test(tracking): cover sitemap update, spoofed session denial, rate limiting, and admin RBAC | `fb0eeea` | pass | verified |
+| 27 | 2027-01-02T21:47:50+05:30 | `tests/security.test.ts` | test(security): verify Feature 3 RLS, private media bucket, and zero sensitive logging | `bdb45f2` | pass | verified |
+
+Note: This change log update itself (`docs/development-change-log.md`) is committed and pushed individually as commit #28 under the same one-file-one-commit-one-push rule.
