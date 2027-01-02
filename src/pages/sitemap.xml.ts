@@ -10,6 +10,7 @@ const CANONICAL_ROUTES = [
   { path: '/products', priority: '0.9', changefreq: 'weekly' },
   { path: '/quote', priority: '0.9', changefreq: 'weekly' },
   { path: '/projects', priority: '0.7', changefreq: 'weekly' },
+  { path: '/track-installation', priority: '0.7', changefreq: 'monthly' },
   { path: '/contact', priority: '0.9', changefreq: 'monthly' },
 ];
 
