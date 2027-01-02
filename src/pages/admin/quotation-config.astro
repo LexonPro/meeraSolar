@@ -1,0 +1,262 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+const isOwner = Astro.locals.admin?.role === 'owner';
+---
+
+<AdminLayout title="Quotation Configuration">
+  <div id="qc-feedback" class="alert feedback-banner" hidden role="status"></div>
+
+  {!isOwner && (
+    <div class="alert alert--info feedback-banner" role="status">
+      <strong>Read-only configuration:</strong> Updating global tax rates, installation/transport
+      charges, discount rules, validity days, and terms requires the <code>owner</code> role.
+    </div>
+  )}
+
+  <div class="panel" data-is-owner={isOwner ? 'true' : 'false'}>
+    <div class="panel__header">
+      <h2>Active Quotation Pricing Rules</h2>
+      <span id="qc-version-badge" class="badge badge--amber">Loading…</span>
+    </div>
+    <form id="qc-form" class="panel__body stack-md">
+      <div id="qc-unreviewed-warn" class="alert alert--warn" hidden>
+        This configuration is marked <strong>unreviewed</strong> (default 0% tax / ₹0 charges).
+        Review with business records and check "Mark as reviewed" before production launch.
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="qc-inst">Installation Charges (INR)</label>
+          <input id="qc-inst" name="installation_charges" type="number" step="0.01" min="0" disabled={!isOwner} required />
+        </div>
+        <div class="field">
+          <label for="qc-inst-type">Installation Charge Type</label>
+          <select id="qc-inst-type" name="installation_charge_type" disabled={!isOwner}>
+            <option value="flat">Flat fee per quotation</option>
+            <option value="per_kw">Per kW of selected solar panels</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="qc-trans">Transportation Charges (INR)</label>
+          <input id="qc-trans" name="transportation_charges" type="number" step="0.01" min="0" disabled={!isOwner} required />
+        </div>
+        <div class="field">
+          <label for="qc-val">Quotation Validity (days)</label>
+          <input id="qc-val" name="validity_days" type="number" min="1" max="365" disabled={!isOwner} required />
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="qc-disc-type">Discount Rule</label>
+          <select id="qc-disc-type" name="discount_type" disabled={!isOwner}>
+            <option value="none">No discount</option>
+            <option value="flat">Flat amount (INR)</option>
+            <option value="percent">Percentage of product subtotal (%)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="qc-disc-val">Discount Value</label>
+          <input id="qc-disc-val" name="discount_value" type="number" step="0.01" min="0" disabled={!isOwner} required />
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="qc-disc-max">Max Discount Cap (INR, optional)</label>
+          <input id="qc-disc-max" name="max_discount_amount" type="number" step="0.01" min="0" disabled={!isOwner} />
+        </div>
+        <div class="check-row" style="align-items:end; padding-bottom:0.65rem;">
+          <label><input id="qc-tax-en" name="tax_enabled" type="checkbox" disabled={!isOwner} /> Enable tax calculation</label>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="qc-tax-name">Tax Label</label>
+          <input id="qc-tax-name" name="tax_name" type="text" maxlength="40" disabled={!isOwner} required />
+        </div>
+        <div class="field">
+          <label for="qc-tax-rate">Tax Rate (%)</label>
+          <input id="qc-tax-rate" name="tax_rate_percent" type="number" step="0.01" min="0" max="100" disabled={!isOwner} required />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="qc-terms">Terms & Conditions</label>
+        <textarea id="qc-terms" name="terms_and_conditions" maxlength="5000" style="min-height:130px;" disabled={!isOwner}></textarea>
+      </div>
+
+      <div class="field">
+        <label for="qc-notes">Version Notes</label>
+        <input id="qc-notes" name="notes" type="text" maxlength="1000" disabled={!isOwner} placeholder="e.g. Updated tax rate and delivery fee" />
+      </div>
+
+      <div class="check-row">
+        <label><input id="qc-reviewed" name="is_reviewed" type="checkbox" disabled={!isOwner} /> Mark this configuration as reviewed by owner</label>
+      </div>
+
+      <div>
+        <button type="submit" class="btn btn--primary btn--sm" id="qc-save-btn" disabled={!isOwner}>
+          Save as New Active Version
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel" style="margin-top: 1.5rem;">
+    <div class="panel__header"><h2>Configuration Version History</h2></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Version</th>
+            <th>Status</th>
+            <th>Reviewed</th>
+            <th>Tax</th>
+            <th>Installation</th>
+            <th>Transport</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody id="qc-hist-tbody">
+          <tr><td colspan="7" class="empty-state">Loading history…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</AdminLayout>
+
+<script>
+  interface ConfigRow {
+    version: number;
+    is_active: boolean;
+    is_reviewed: boolean;
+    installation_charges: number;
+    installation_charge_type: 'flat' | 'per_kw';
+    transportation_charges: number;
+    discount_type: 'none' | 'flat' | 'percent';
+    discount_value: number;
+    max_discount_amount: number | null;
+    tax_enabled: boolean;
+    tax_name: string;
+    tax_rate_percent: number;
+    validity_days: number;
+    terms_and_conditions: string;
+    notes: string;
+  }
+
+  const form = document.getElementById('qc-form') as HTMLFormElement;
+  const feedback = document.getElementById('qc-feedback') as HTMLElement;
+  const versionBadge = document.getElementById('qc-version-badge') as HTMLElement;
+  const unreviewedWarn = document.getElementById('qc-unreviewed-warn') as HTMLElement;
+  const histBody = document.getElementById('qc-hist-tbody') as HTMLTableSectionElement;
+  const saveBtn = document.getElementById('qc-save-btn') as HTMLButtonElement;
+
+  function showMsg(type: 'success' | 'error', text: string) {
+    feedback.hidden = false;
+    feedback.className = `alert alert--${type} feedback-banner`;
+    feedback.textContent = text;
+  }
+
+  async function loadConfig() {
+    const res = await fetch('/api/admin/quotation-config');
+    if (!res.ok) {
+      versionBadge.textContent = 'Unavailable';
+      return;
+    }
+    const data = (await res.json()) as { active: ConfigRow; fromDb: boolean; history: ConfigRow[] };
+    const a = data.active;
+    versionBadge.textContent = data.fromDb ? `Version ${a.version}` : 'Fallback (Not in DB)';
+    versionBadge.className = a.is_reviewed ? 'badge badge--success' : 'badge badge--amber';
+    unreviewedWarn.hidden = a.is_reviewed;
+
+    (document.getElementById('qc-inst') as HTMLInputElement).value = String(a.installation_charges ?? 0);
+    (document.getElementById('qc-inst-type') as HTMLSelectElement).value = a.installation_charge_type || 'flat';
+    (document.getElementById('qc-trans') as HTMLInputElement).value = String(a.transportation_charges ?? 0);
+    (document.getElementById('qc-val') as HTMLInputElement).value = String(a.validity_days ?? 15);
+    (document.getElementById('qc-disc-type') as HTMLSelectElement).value = a.discount_type || 'none';
+    (document.getElementById('qc-disc-val') as HTMLInputElement).value = String(a.discount_value ?? 0);
+    (document.getElementById('qc-disc-max') as HTMLInputElement).value =
+      a.max_discount_amount !== null && a.max_discount_amount !== undefined ? String(a.max_discount_amount) : '';
+    (document.getElementById('qc-tax-en') as HTMLInputElement).checked = Boolean(a.tax_enabled);
+    (document.getElementById('qc-tax-name') as HTMLInputElement).value = a.tax_name || 'GST';
+    (document.getElementById('qc-tax-rate') as HTMLInputElement).value = String(a.tax_rate_percent ?? 0);
+    (document.getElementById('qc-terms') as HTMLTextAreaElement).value = a.terms_and_conditions || '';
+    (document.getElementById('qc-notes') as HTMLInputElement).value = '';
+    (document.getElementById('qc-reviewed') as HTMLInputElement).checked = Boolean(a.is_reviewed);
+
+    histBody.replaceChildren();
+    if (!data.history || data.history.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.className = 'empty-state';
+      td.textContent = 'No persisted configuration versions yet.';
+      tr.appendChild(td);
+      histBody.appendChild(tr);
+      return;
+    }
+
+    for (const h of data.history) {
+      const tr = document.createElement('tr');
+      const cells = [
+        `v${h.version}`,
+        h.is_active ? 'Active' : 'Archived',
+        h.is_reviewed ? 'Reviewed' : 'Unreviewed',
+        h.tax_enabled ? `${h.tax_name} ${h.tax_rate_percent}%` : 'Disabled (0%)',
+        `₹${h.installation_charges} (${h.installation_charge_type})`,
+        `₹${h.transportation_charges}`,
+        h.notes || '—',
+      ];
+      cells.forEach((txt) => {
+        const td = document.createElement('td');
+        td.textContent = txt;
+        tr.appendChild(td);
+      });
+      histBody.appendChild(tr);
+    }
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    saveBtn.disabled = true;
+    const payload = {
+      installation_charges: Number((document.getElementById('qc-inst') as HTMLInputElement).value || 0),
+      installation_charge_type: (document.getElementById('qc-inst-type') as HTMLSelectElement).value,
+      transportation_charges: Number((document.getElementById('qc-trans') as HTMLInputElement).value || 0),
+      validity_days: Number((document.getElementById('qc-val') as HTMLInputElement).value || 15),
+      discount_type: (document.getElementById('qc-disc-type') as HTMLSelectElement).value,
+      discount_value: Number((document.getElementById('qc-disc-val') as HTMLInputElement).value || 0),
+      max_discount_amount: (document.getElementById('qc-disc-max') as HTMLInputElement).value.trim() || null,
+      tax_enabled: (document.getElementById('qc-tax-en') as HTMLInputElement).checked,
+      tax_name: (document.getElementById('qc-tax-name') as HTMLInputElement).value.trim(),
+      tax_rate_percent: Number((document.getElementById('qc-tax-rate') as HTMLInputElement).value || 0),
+      terms_and_conditions: (document.getElementById('qc-terms') as HTMLTextAreaElement).value.trim(),
+      notes: (document.getElementById('qc-notes') as HTMLInputElement).value.trim(),
+      is_reviewed: (document.getElementById('qc-reviewed') as HTMLInputElement).checked,
+    };
+
+    try {
+      const res = await fetch('/api/admin/quotation-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        showMsg('error', data?.error || 'Failed to save configuration.');
+        return;
+      }
+      showMsg('success', 'Saved new active quotation configuration version.');
+      loadConfig();
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  loadConfig();
+</script>
