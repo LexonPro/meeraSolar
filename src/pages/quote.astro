@@ -1,0 +1,1109 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import { fetchActiveCategories } from '../lib/catalog-data';
+import { applyPublicCacheHeaders, getSiteSettings } from '../lib/content';
+import { SYSTEM_TYPES } from '../lib/defaults';
+import { buildBreadcrumbJsonLd, buildLocalBusinessJsonLd } from '../lib/seo';
+import { createSupabasePublicClient } from '../lib/supabase';
+
+applyPublicCacheHeaders(Astro.response.headers);
+const { settings } = await getSiteSettings();
+const supabase = createSupabasePublicClient();
+const categories = supabase ? await fetchActiveCategories(supabase) : [];
+
+const jsonLd = [
+  buildLocalBusinessJsonLd(settings.business, settings.social),
+  buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    { name: 'Instant Quotation', path: '/quote' },
+  ]),
+];
+---
+
+<MainLayout
+  title={`Product-Based Quotation Builder | ${settings.business.name}`}
+  description="Build a guided rooftop solar quotation by selecting panels, inverters, batteries, protection devices, and accessories with backend compatibility validation and downloadable PDF."
+  settings={settings}
+  canonicalPath="/quote"
+  jsonLd={jsonLd}
+>
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Quotation Builder</span>
+      </nav>
+      <h1>Build Your Solar Quotation</h1>
+      <p class="lead">
+        Choose solar products across categories. Every price, quantity rule, and electrical
+        compatibility check is verified directly on our server before issuing your quotation PDF.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" data-whatsapp={settings.business.whatsapp}>
+    <div class="container">
+      <!-- Confirmation view (shown only after server-verified submission) -->
+      <div id="q-success" class="q-success" hidden role="status" aria-live="polite">
+        <span class="badge badge--success">Quotation Generated</span>
+        <h2 style="margin-top: 0.75rem;">
+          Quotation <span id="qs-number" class="tabular"></span>
+        </h2>
+        <p id="qs-summary" class="lead" style="margin-top: 0.5rem;"></p>
+        <div id="qs-totals" class="q-success__totals"></div>
+        <div class="q-success__actions">
+          <a id="qs-pdf-btn" class="btn btn--primary" href="#" download>
+            Download Quotation PDF
+          </a>
+          <a id="qs-wa-btn" class="btn btn--navy" href="#" target="_blank" rel="noopener noreferrer">
+            Share on WhatsApp
+          </a>
+          <button type="button" class="btn btn--outline" id="qs-new-btn">
+            Start New Quotation
+          </button>
+        </div>
+        <p class="field-hint" style="margin-top: 1rem;">
+          Save your PDF now — the download link is secured with a private one-time access token.
+          Our team will review your quotation and follow up during working hours ({settings.business.hours}).
+        </p>
+      </div>
+
+      <!-- Main Builder Layout -->
+      <div id="q-builder" class="q-layout">
+        <div class="q-main">
+          <!-- Step 1: System Architecture -->
+          <div class="q-panel">
+            <div class="q-panel__head">
+              <span class="q-step-num tabular">01</span>
+              <div>
+                <h2>Select System Type</h2>
+                <p>Guides backend compatibility rules (e.g., batteries for hybrid or off-grid).</p>
+              </div>
+            </div>
+            <div class="q-system-grid" role="radiogroup" aria-label="Solar system type">
+              {SYSTEM_TYPES.map((st) => (
+                <button
+                  type="button"
+                  class="q-sys-card"
+                  data-system-type={st.id}
+                  aria-pressed="false"
+                >
+                  <strong>{st.title}</strong>
+                  <span>{st.tagline}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                class="q-sys-card is-active"
+                data-system-type="not-specified"
+                aria-pressed="true"
+              >
+                <strong>Custom / Not Sure</strong>
+                <span>Select components flexibly</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 2: Guided Category Product Selection -->
+          <div class="q-panel">
+            <div class="q-panel__head">
+              <span class="q-step-num tabular">02</span>
+              <div>
+                <h2>Select Solar Products by Category</h2>
+                <p>Unavailable products are locked and cannot be added to new quotations.</p>
+              </div>
+            </div>
+
+            <div class="q-cat-tabs" role="tablist" aria-label="Catalogue categories">
+              {categories.length === 0 ? (
+                <span class="field-hint">Categories will appear once the catalogue is initialized.</span>
+              ) : (
+                categories.map((cat, idx) => (
+                  <button
+                    type="button"
+                    class:list={['q-cat-tab', { 'is-active': idx === 0 }]}
+                    data-q-cat={cat.slug}
+                  >
+                    {cat.name}
+                  </button>
+                ))
+              )}
+            </div>
+
+            <div id="q-prod-list" class="q-prod-list">
+              <p class="field-hint">Select a category above to browse available products.</p>
+            </div>
+          </div>
+
+          <!-- Step 3: Customer Submission Form -->
+          <div class="q-panel">
+            <div class="q-panel__head">
+              <span class="q-step-num tabular">03</span>
+              <div>
+                <h2>Your Contact & Installation Details</h2>
+                <p>Required to issue your unique quotation number and PDF document.</p>
+              </div>
+            </div>
+
+            <form id="q-form" class="q-form" novalidate>
+              <!-- Honeypot anti-spam -->
+              <div class="hp-field" aria-hidden="true">
+                <label for="q-botcheck">Leave blank</label>
+                <input id="q-botcheck" name="botcheck" type="text" tabindex="-1" autocomplete="off" />
+              </div>
+
+              <div class="q-form-grid">
+                <div class="field">
+                  <label for="q-name">Full name *</label>
+                  <input id="q-name" name="customer_name" type="text" required minlength="2" maxlength="120" autocomplete="name" />
+                </div>
+                <div class="field">
+                  <label for="q-phone">Mobile number *</label>
+                  <input id="q-phone" name="customer_phone" type="tel" inputmode="tel" required maxlength="20" placeholder="10-digit Indian mobile" autocomplete="tel" />
+                </div>
+              </div>
+
+              <div class="q-form-grid">
+                <div class="field">
+                  <label for="q-email">Email <span class="field-hint">(optional)</span></label>
+                  <input id="q-email" name="customer_email" type="email" maxlength="160" autocomplete="email" />
+                </div>
+                <div class="field">
+                  <label for="q-pin">PIN code *</label>
+                  <input id="q-pin" name="customer_pincode" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" required placeholder="222001" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="q-address">Site address *</label>
+                <input id="q-address" name="customer_address" type="text" required minlength="5" maxlength="400" placeholder="House / street / landmark" />
+              </div>
+
+              <div class="q-form-grid">
+                <div class="field">
+                  <label for="q-city">City / Town *</label>
+                  <input id="q-city" name="customer_city" type="text" required minlength="2" maxlength="100" value="Jaunpur" />
+                </div>
+                <div class="field">
+                  <label for="q-state">State *</label>
+                  <input id="q-state" name="customer_state" type="text" required minlength="2" maxlength="100" value="Uttar Pradesh" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="q-notes">Additional notes <span class="field-hint">(optional)</span></label>
+                <textarea id="q-notes" name="customer_notes" maxlength="2000" style="min-height:84px;" placeholder="Roof type, floor height, preferred survey time, etc."></textarea>
+              </div>
+
+              <div id="q-submit-error" class="alert alert--error" hidden role="alert"></div>
+
+              <button type="submit" class="btn btn--primary" id="q-submit-btn" disabled>
+                Generate Official Quotation & PDF
+              </button>
+              <p class="field-hint">
+                Indicative product-based quotation subject to physical site inspection and final engineering confirmation.
+              </p>
+            </form>
+          </div>
+        </div>
+
+        <!-- Sticky Cart & Backend Validation Summary -->
+        <aside class="q-sidebar" aria-label="Quotation cart and live server validation">
+          <div class="q-cart">
+            <div class="q-cart__head">
+              <h2>Quotation Cart</h2>
+              <button type="button" class="btn btn--outline btn--sm" id="q-clear-btn">Clear</button>
+            </div>
+
+            <div id="q-cart-items" class="q-cart__items">
+              <p class="field-hint">No products selected yet. Add products from the categories to begin.</p>
+            </div>
+
+            <div id="q-compat-box" class="q-compat" hidden aria-live="polite"></div>
+
+            <div id="q-unreviewed-banner" class="alert alert--warn" hidden style="font-size:0.78rem;">
+              Default tax (0%) and additional charges (₹0) are currently unreviewed placeholders awaiting administrator configuration.
+            </div>
+
+            <dl id="q-totals-box" class="q-totals tabular" hidden></dl>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+</MainLayout>
+
+<script>
+  interface CartEntry {
+    product_id: string;
+    quantity: number;
+  }
+  interface ProductItem {
+    id: string;
+    name: string;
+    slug: string;
+    sku: string;
+    brand: string;
+    model_number: string;
+    short_description: string;
+    selling_price: number;
+    unit: string;
+    allows_decimal_qty: boolean;
+    min_quantity: number;
+    max_quantity: number | null;
+    availability_status: 'available' | 'unavailable';
+    category?: { name: string; slug: string };
+    images: Array<{ public_url: string; alt_text: string; is_primary: boolean }>;
+  }
+  interface CompatIssue {
+    message: string;
+    missingFields?: string[];
+  }
+  interface ValidationResponse {
+    ok: boolean;
+    error?: string;
+    items: Array<{
+      product_id: string;
+      product_name: string;
+      unit: string;
+      quantity: number;
+      unit_price: number;
+      line_total: number;
+    }>;
+    totals: {
+      subtotal: number;
+      installation_charges: number;
+      transportation_charges: number;
+      extra_charges: Array<{ label: string; amount: number }>;
+      discount_amount: number;
+      taxable_amount: number;
+      tax_enabled: boolean;
+      tax_name: string;
+      tax_rate_percent: number;
+      tax_amount: number;
+      grand_total: number;
+      valid_until: string;
+      pricing_is_reviewed: boolean;
+    };
+    compatibility: {
+      status: 'compatible' | 'incompatible' | 'needs_info';
+      compatible: boolean;
+      issues: CompatIssue[];
+      warnings: CompatIssue[];
+      missingInfo: CompatIssue[];
+    };
+  }
+
+  const CART_KEY = 'meera_quote_cart_v1';
+  const startedAt = Date.now();
+  const waDigits = (document.querySelector('[data-whatsapp]') as HTMLElement | null)?.dataset.whatsapp || '917800559676';
+
+  const prodList = document.getElementById('q-prod-list') as HTMLElement;
+  const cartItemsEl = document.getElementById('q-cart-items') as HTMLElement;
+  const compatBox = document.getElementById('q-compat-box') as HTMLElement;
+  const totalsBox = document.getElementById('q-totals-box') as HTMLElement;
+  const unreviewedBanner = document.getElementById('q-unreviewed-banner') as HTMLElement;
+  const clearBtn = document.getElementById('q-clear-btn') as HTMLButtonElement;
+  const form = document.getElementById('q-form') as HTMLFormElement;
+  const submitBtn = document.getElementById('q-submit-btn') as HTMLButtonElement;
+  const submitErr = document.getElementById('q-submit-error') as HTMLElement;
+  const builderWrap = document.getElementById('q-builder') as HTMLElement;
+  const successWrap = document.getElementById('q-success') as HTMLElement;
+
+  let systemType = 'not-specified';
+  let activeCategory = document.querySelector<HTMLButtonElement>('[data-q-cat]')?.dataset.qCat || '';
+  let validateTimer: number | undefined;
+  let lastValidationOk = false;
+  const productCache = new Map<string, ProductItem>();
+
+  function formatInr(val: number): string {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(val);
+  }
+
+  function readCart(): CartEntry[] {
+    try {
+      const parsed = JSON.parse(window.localStorage.getItem(CART_KEY) || '[]');
+      return Array.isArray(parsed)
+        ? parsed.filter((x) => x && typeof x.product_id === 'string' && Number(x.quantity) > 0)
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeCart(cart: CartEntry[]) {
+    window.localStorage.setItem(CART_KEY, JSON.stringify(cart));
+    scheduleServerValidation();
+  }
+
+  function addOrIncrement(p: ProductItem, qtyDelta: number) {
+    productCache.set(p.id, p);
+    const cart = readCart();
+    const existing = cart.find((i) => i.product_id === p.id);
+    if (existing) {
+      const next = Math.round((existing.quantity + qtyDelta) * 1000) / 1000;
+      existing.quantity = p.max_quantity ? Math.min(next, p.max_quantity) : next;
+    } else {
+      cart.push({ product_id: p.id, quantity: Math.max(p.min_quantity || 1, qtyDelta) });
+    }
+    writeCart(cart);
+  }
+
+  function updateQty(productId: string, nextQty: number) {
+    const cart = readCart();
+    const idx = cart.findIndex((i) => i.product_id === productId);
+    if (idx === -1) return;
+    if (!Number.isFinite(nextQty) || nextQty <= 0) cart.splice(idx, 1);
+    else cart[idx].quantity = Math.round(nextQty * 1000) / 1000;
+    writeCart(cart);
+  }
+
+  async function loadCategoryProducts(slug: string) {
+    if (!slug) {
+      prodList.textContent = 'No active product categories found.';
+      return;
+    }
+    prodList.replaceChildren();
+    const loading = document.createElement('p');
+    loading.className = 'field-hint';
+    loading.textContent = 'Loading category products…';
+    prodList.appendChild(loading);
+
+    try {
+      const res = await fetch(`/api/products?category=${encodeURIComponent(slug)}&pageSize=48`);
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as { items: ProductItem[]; configured: boolean };
+      prodList.replaceChildren();
+      if (!data.configured) {
+        const msg = document.createElement('p');
+        msg.className = 'field-hint';
+        msg.textContent = 'Product database is not configured yet.';
+        prodList.appendChild(msg);
+        return;
+      }
+      if (data.items.length === 0) {
+        const msg = document.createElement('p');
+        msg.className = 'field-hint';
+        msg.textContent = 'No active products listed in this category yet.';
+        prodList.appendChild(msg);
+        return;
+      }
+
+      for (const p of data.items) {
+        productCache.set(p.id, p);
+        const row = document.createElement('div');
+        row.className = 'q-prod-row';
+
+        const thumb = p.images.find((i) => i.is_primary) || p.images[0];
+        if (thumb && thumb.public_url) {
+          const img = document.createElement('img');
+          img.src = thumb.public_url;
+          img.alt = thumb.alt_text || p.name;
+          img.className = 'q-prod-row__img';
+          img.loading = 'lazy';
+          row.appendChild(img);
+        } else {
+          const ph = document.createElement('div');
+          ph.className = 'q-prod-row__img q-prod-row__ph';
+          ph.textContent = 'IMG';
+          row.appendChild(ph);
+        }
+
+        const info = document.createElement('div');
+        info.className = 'q-prod-row__info';
+        const nm = document.createElement('a');
+        nm.href = `/products/${encodeURIComponent(p.slug)}`;
+        nm.target = '_blank';
+        nm.className = 'q-prod-row__name';
+        nm.textContent = p.name;
+        const meta = document.createElement('div');
+        meta.className = 'field-hint';
+        meta.textContent = [p.brand, p.model_number, p.sku].filter(Boolean).join(' · ');
+        const price = document.createElement('div');
+        price.className = 'q-prod-row__price tabular';
+        price.textContent = `${formatInr(p.selling_price)} / ${p.unit}`;
+        info.append(nm, meta, price);
+
+        const right = document.createElement('div');
+        right.className = 'q-prod-row__right';
+        const badge = document.createElement('span');
+        badge.className = p.availability_status === 'available' ? 'badge badge--success' : 'badge badge--error';
+        badge.textContent = p.availability_status === 'available' ? 'Available' : 'Unavailable';
+
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'btn btn--primary btn--sm';
+        if (p.availability_status === 'available') {
+          addBtn.textContent = 'Add';
+          addBtn.addEventListener('click', () => addOrIncrement(p, p.min_quantity || 1));
+        } else {
+          addBtn.disabled = true;
+          addBtn.textContent = 'Unavailable';
+        }
+        right.append(badge, addBtn);
+
+        row.append(info, right);
+        prodList.appendChild(row);
+      }
+    } catch {
+      prodList.replaceChildren();
+      const err = document.createElement('p');
+      err.className = 'field-hint';
+      err.textContent = 'Failed to load products for this category.';
+      prodList.appendChild(err);
+    }
+  }
+
+  function scheduleServerValidation() {
+    window.clearTimeout(validateTimer);
+    validateTimer = window.setTimeout(runServerValidation, 220);
+  }
+
+  function appendTotalRow(label: string, value: string, isGrand = false) {
+    const div = document.createElement('div');
+    if (isGrand) div.className = 'q-totals__grand';
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    dd.textContent = value;
+    div.append(dt, dd);
+    totalsBox.appendChild(div);
+  }
+
+  async function runServerValidation() {
+    const cart = readCart();
+    cartItemsEl.replaceChildren();
+    totalsBox.replaceChildren();
+    compatBox.replaceChildren();
+    lastValidationOk = false;
+    submitBtn.disabled = true;
+
+    if (cart.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'field-hint';
+      p.textContent = 'No products selected yet. Add products from the categories to begin.';
+      cartItemsEl.appendChild(p);
+      compatBox.hidden = true;
+      totalsBox.hidden = true;
+      unreviewedBanner.hidden = true;
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/quotations/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ system_type: systemType, items: cart }),
+      });
+
+      const data = (await res.json().catch(() => null)) as ValidationResponse | null;
+      if (!res.ok || !data || !data.ok) {
+        compatBox.hidden = false;
+        compatBox.className = 'q-compat alert alert--error';
+        compatBox.textContent = data?.error || 'Unable to validate current cart selection.';
+        totalsBox.hidden = true;
+        // Render basic editable list so user can remove invalid item
+        for (const c of cart) {
+          const row = document.createElement('div');
+          row.className = 'q-cart-item';
+          const lbl = document.createElement('span');
+          lbl.textContent = productCache.get(c.product_id)?.name || `Product ${c.product_id.slice(0, 8)}`;
+          const rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'btn btn--outline btn--sm';
+          rm.textContent = 'Remove';
+          rm.addEventListener('click', () => updateQty(c.product_id, 0));
+          row.append(lbl, rm);
+          cartItemsEl.appendChild(row);
+        }
+        return;
+      }
+
+      // Render authoritative server-priced cart lines
+      for (const item of data.items) {
+        const cached = productCache.get(item.product_id);
+        const row = document.createElement('div');
+        row.className = 'q-cart-item';
+
+        const top = document.createElement('div');
+        top.className = 'q-cart-item__top';
+        const name = document.createElement('strong');
+        name.textContent = item.product_name;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'q-rm-btn';
+        rm.setAttribute('aria-label', `Remove ${item.product_name}`);
+        rm.textContent = '×';
+        rm.addEventListener('click', () => updateQty(item.product_id, 0));
+        top.append(name, rm);
+
+        const bottom = document.createElement('div');
+        bottom.className = 'q-cart-item__bottom';
+        const qtyInput = document.createElement('input');
+        qtyInput.type = 'number';
+        qtyInput.className = 'q-qty-input tabular';
+        qtyInput.min = String(cached?.min_quantity ?? (Number.isInteger(item.quantity) ? 1 : 0.001));
+        qtyInput.step = cached?.allows_decimal_qty ? '0.001' : '1';
+        qtyInput.value = String(item.quantity);
+        qtyInput.setAttribute('aria-label', `Quantity for ${item.product_name}`);
+        qtyInput.addEventListener('change', () => updateQty(item.product_id, Number(qtyInput.value)));
+
+        const unitLbl = document.createElement('span');
+        unitLbl.className = 'field-hint';
+        unitLbl.textContent = `× ${formatInr(item.unit_price)} / ${item.unit}`;
+
+        const lineTot = document.createElement('strong');
+        lineTot.className = 'tabular';
+        lineTot.style.marginLeft = 'auto';
+        lineTot.textContent = formatInr(item.line_total);
+
+        bottom.append(qtyInput, unitLbl, lineTot);
+        row.append(top, bottom);
+        cartItemsEl.appendChild(row);
+      }
+
+      // Compatibility feedback
+      compatBox.hidden = false;
+      const c = data.compatibility;
+      if (c.status === 'compatible') {
+        compatBox.className = 'q-compat alert alert--success';
+        const strong = document.createElement('strong');
+        strong.textContent = 'Compatible selection';
+        compatBox.appendChild(strong);
+        if (c.warnings.length > 0) {
+          const ul = document.createElement('ul');
+          ul.className = 'q-issue-list';
+          for (const w of c.warnings) {
+            const li = document.createElement('li');
+            li.textContent = w.message;
+            ul.appendChild(li);
+          }
+          compatBox.appendChild(ul);
+        }
+        lastValidationOk = true;
+        submitBtn.disabled = false;
+      } else if (c.status === 'needs_info') {
+        compatBox.className = 'q-compat alert alert--warn';
+        const strong = document.createElement('strong');
+        strong.textContent = 'More technical information required';
+        compatBox.appendChild(strong);
+        const ul = document.createElement('ul');
+        ul.className = 'q-issue-list';
+        for (const m of c.missingInfo) {
+          const li = document.createElement('li');
+          li.textContent = m.message;
+          ul.appendChild(li);
+        }
+        compatBox.appendChild(ul);
+      } else {
+        compatBox.className = 'q-compat alert alert--error';
+        const strong = document.createElement('strong');
+        strong.textContent = 'Incompatible selection';
+        compatBox.appendChild(strong);
+        const ul = document.createElement('ul');
+        ul.className = 'q-issue-list';
+        for (const iss of c.issues) {
+          const li = document.createElement('li');
+          li.textContent = iss.message;
+          ul.appendChild(li);
+        }
+        compatBox.appendChild(ul);
+      }
+
+      // Totals
+      const t = data.totals;
+      unreviewedBanner.hidden = t.pricing_is_reviewed;
+      totalsBox.hidden = false;
+      appendTotalRow('Product Subtotal', formatInr(t.subtotal));
+      if (t.installation_charges > 0) appendTotalRow('Installation Charges', formatInr(t.installation_charges));
+      if (t.transportation_charges > 0) appendTotalRow('Transportation Charges', formatInr(t.transportation_charges));
+      for (const ec of t.extra_charges || []) {
+        appendTotalRow(ec.label, formatInr(ec.amount));
+      }
+      if (t.discount_amount > 0) appendTotalRow('Discount', `- ${formatInr(t.discount_amount)}`);
+      if (t.tax_enabled && t.tax_amount > 0) {
+        appendTotalRow(`${t.tax_name} (${t.tax_rate_percent}%)`, formatInr(t.tax_amount));
+      } else {
+        appendTotalRow('Tax (0% / Disabled)', formatInr(0));
+      }
+      appendTotalRow('Grand Total', formatInr(t.grand_total), true);
+    } catch {
+      compatBox.hidden = false;
+      compatBox.className = 'q-compat alert alert--error';
+      compatBox.textContent = 'Network error while verifying cart with server.';
+    }
+  }
+
+  // System type selector
+  document.querySelectorAll<HTMLButtonElement>('[data-system-type]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      systemType = btn.dataset.systemType || 'not-specified';
+      document.querySelectorAll<HTMLButtonElement>('[data-system-type]').forEach((b) => {
+        const active = b.dataset.systemType === systemType;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      scheduleServerValidation();
+    });
+  });
+
+  // Category tabs
+  document.querySelectorAll<HTMLButtonElement>('[data-q-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeCategory = btn.dataset.qCat || '';
+      document.querySelectorAll<HTMLButtonElement>('[data-q-cat]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.qCat === activeCategory);
+      });
+      loadCategoryProducts(activeCategory);
+    });
+  });
+
+  clearBtn.addEventListener('click', () => {
+    writeCart([]);
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!lastValidationOk) return;
+    submitErr.hidden = true;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Generating quotation…';
+
+    const fd = new FormData(form);
+    const payload = {
+      customer_name: String(fd.get('customer_name') || '').trim(),
+      customer_phone: String(fd.get('customer_phone') || '').trim(),
+      customer_email: String(fd.get('customer_email') || '').trim(),
+      customer_address: String(fd.get('customer_address') || '').trim(),
+      customer_city: String(fd.get('customer_city') || '').trim(),
+      customer_state: String(fd.get('customer_state') || '').trim(),
+      customer_pincode: String(fd.get('customer_pincode') || '').trim(),
+      customer_notes: String(fd.get('customer_notes') || '').trim(),
+      system_type: systemType,
+      items: readCart(),
+      botcheck: String(fd.get('botcheck') || '').trim(),
+      form_started_at: startedAt,
+      source_page: '/quote',
+    };
+
+    try {
+      const res = await fetch('/api/quotations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        saved?: boolean;
+        message?: string;
+        pdf_download_url?: string;
+        quotation?: {
+          quotation_number: string;
+          valid_until: string;
+          totals: { grand_total: number; subtotal: number };
+        };
+      } | null;
+
+      if (!res.ok || !data?.saved || !data.quotation) {
+        submitErr.hidden = false;
+        submitErr.textContent = data?.message || 'Unable to generate quotation. Please review your details.';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Generate Official Quotation & PDF';
+        return;
+      }
+
+      // Clear cart and display confirmed quotation
+      window.localStorage.removeItem(CART_KEY);
+      builderWrap.hidden = true;
+      successWrap.hidden = false;
+
+      (document.getElementById('qs-number') as HTMLElement).textContent = data.quotation.quotation_number;
+      (document.getElementById('qs-summary') as HTMLElement).textContent =
+        `Grand Total: ${formatInr(data.quotation.totals.grand_total)} · Valid until ${data.quotation.valid_until}`;
+
+      const totalsEl = document.getElementById('qs-totals') as HTMLElement;
+      totalsEl.replaceChildren();
+      const sLine = document.createElement('p');
+      sLine.textContent = `Subtotal: ${formatInr(data.quotation.totals.subtotal)} · Grand Total (server verified): ${formatInr(data.quotation.totals.grand_total)}`;
+      totalsEl.appendChild(sLine);
+
+      const pdfBtn = document.getElementById('qs-pdf-btn') as HTMLAnchorElement;
+      pdfBtn.href = data.pdf_download_url || '#';
+
+      const waBtn = document.getElementById('qs-wa-btn') as HTMLAnchorElement;
+      const waMsg = `Hello Meera Enterprises (Solar), I generated quotation ${data.quotation.quotation_number} (${formatInr(data.quotation.totals.grand_total)}) on your website. Please review and confirm the next steps.`;
+      waBtn.href = `https://wa.me/${waDigits.replace(/\D/g, '')}?text=${encodeURIComponent(waMsg)}`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      submitErr.hidden = false;
+      submitErr.textContent = 'Network error while submitting quotation. Please try again.';
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Generate Official Quotation & PDF';
+    }
+  });
+
+  document.getElementById('qs-new-btn')?.addEventListener('click', () => {
+    successWrap.hidden = true;
+    builderWrap.hidden = false;
+    form.reset();
+    submitBtn.textContent = 'Generate Official Quotation & PDF';
+    runServerValidation();
+  });
+
+  loadCategoryProducts(activeCategory);
+  runServerValidation();
+</script>
+
+<style>
+  .q-layout {
+    display: grid;
+    gap: 1.75rem;
+    align-items: start;
+    padding-bottom: 4.5rem;
+  }
+
+  @media (min-width: 1024px) {
+    .q-layout {
+      grid-template-columns: minmax(0, 1.35fr) 390px;
+      gap: 2rem;
+    }
+
+    .q-sidebar {
+      position: sticky;
+      top: calc(var(--header-h) + 20px);
+    }
+  }
+
+  .q-main {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .q-panel,
+  .q-cart,
+  .q-success {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+  }
+
+  @media (min-width: 640px) {
+    .q-panel,
+    .q-cart,
+    .q-success {
+      padding: 1.5rem;
+    }
+  }
+
+  .q-panel__head {
+    display: flex;
+    gap: 0.85rem;
+    align-items: flex-start;
+    margin-bottom: 1.25rem;
+  }
+
+  .q-panel__head h2 {
+    font-size: 1.2rem;
+  }
+
+  .q-panel__head p {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+  }
+
+  .q-step-num {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-md);
+    background: var(--navy);
+    color: var(--amber);
+    font-size: 0.82rem;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .q-system-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+
+  .q-sys-card {
+    text-align: left;
+    padding: 0.9rem 1rem;
+    border-radius: var(--radius-md);
+    border: 1.5px solid var(--border-strong);
+    background: var(--off-white);
+    cursor: pointer;
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .q-sys-card strong {
+    color: var(--navy);
+    font-size: 0.95rem;
+  }
+
+  .q-sys-card span {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+  }
+
+  .q-sys-card.is-active {
+    border-color: var(--amber);
+    background: var(--amber-tint);
+  }
+
+  .q-cat-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1.15rem;
+  }
+
+  .q-cat-tab {
+    min-height: 38px;
+    padding: 0.4rem 0.85rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--navy);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .q-cat-tab.is-active {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: var(--off-white);
+  }
+
+  .q-prod-list {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  :global(.q-prod-row) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--off-white);
+  }
+
+  :global(.q-prod-row__img) {
+    width: 60px;
+    height: 60px;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  :global(.q-prod-row__ph) {
+    display: grid;
+    place-items: center;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text-subtle);
+  }
+
+  :global(.q-prod-row__info) {
+    flex: 1;
+    min-width: 170px;
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  :global(.q-prod-row__name) {
+    font-weight: 700;
+    font-size: 0.94rem;
+    color: var(--navy);
+  }
+
+  :global(.q-prod-row__price) {
+    font-weight: 800;
+    font-size: 0.9rem;
+    color: var(--teal);
+  }
+
+  :global(.q-prod-row__right) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .q-form {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .q-form-grid {
+    display: grid;
+    gap: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .q-form-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .hp-field {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .q-cart {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .q-cart__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .q-cart__head h2 {
+    font-size: 1.12rem;
+  }
+
+  .q-cart__items {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  :global(.q-cart-item) {
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--off-white);
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  :global(.q-cart-item__top) {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-size: 0.88rem;
+    color: var(--navy);
+  }
+
+  :global(.q-rm-btn) {
+    border: 0;
+    background: transparent;
+    color: var(--error-text);
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 0.25rem;
+  }
+
+  :global(.q-cart-item__bottom) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+  }
+
+  :global(.q-qty-input) {
+    width: 72px;
+    min-height: 36px;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+  }
+
+  :global(.q-issue-list) {
+    margin: 0.45rem 0 0;
+    padding-left: 1.1rem;
+    display: grid;
+    gap: 0.25rem;
+    font-size: 0.82rem;
+  }
+
+  .q-totals {
+    margin: 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+    display: grid;
+    gap: 0.45rem;
+    font-size: 0.9rem;
+  }
+
+  :global(.q-totals > div) {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  :global(.q-totals dt) {
+    color: var(--text-muted);
+  }
+
+  :global(.q-totals dd) {
+    margin: 0;
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  :global(.q-totals__grand) {
+    padding-top: 0.65rem;
+    margin-top: 0.25rem;
+    border-top: 2px solid var(--navy);
+    font-size: 1.08rem;
+  }
+
+  :global(.q-totals__grand dt),
+  :global(.q-totals__grand dd) {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .q-success {
+    max-width: 680px;
+    margin-inline: auto;
+    padding: 2rem;
+  }
+
+  .q-success__totals {
+    margin-top: 1rem;
+    padding: 1rem;
+    border-radius: var(--radius-md);
+    background: var(--surface-warm);
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  .q-success__actions {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+</style>
