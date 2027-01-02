@@ -381,7 +381,12 @@ const isOwner = Astro.locals.admin?.role === 'owner';
       }
     });
 
-    dialogFoot.append(copyBtn, waLink, saveBtn);
+    const trackLink = document.createElement('a');
+    trackLink.className = 'btn btn--navy btn--sm';
+    trackLink.href = `/admin/tracking?convert=${encodeURIComponent(item.id)}`;
+    trackLink.textContent = 'Convert to installation';
+
+    dialogFoot.append(copyBtn, waLink, trackLink, saveBtn);
     dialog.showModal();
   }
 
